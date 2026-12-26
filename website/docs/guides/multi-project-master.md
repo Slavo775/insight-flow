@@ -81,7 +81,7 @@ Click **+ New project**:
    name; existing `.claude/` / `CLAUDE.md` are preserved). **Create a new
    subfolder** (opt-in) is the older behavior — it scaffolds `<folder>/<slug>`.
 3. Name it.
-4. Pick install options — **task lifecycle events** (on), **agent activity
+4. Pick the flow — **Delivery team** (default) or **Step by step** — and the install options — **task lifecycle events** (on), **agent activity
    tracking** (off), **composer-authoring flow** (off), **register with the hub**
    (on), and the **editor** (Claude / Cursor / all). When the folder is a git
    repo root, a **git-ignore** radio also appears — keep the footprint out of

@@ -1,51 +1,25 @@
 <!-- taskflow:start -->
 ## insight-flow
 
-This project uses **insight-flow** for AI-assisted task lifecycle management.
+This project works with **insight-flow**, in the flow **Delivery team**.
 
-## Task System
+| Command | Use it to |
+|---------|---------|
+| `/task-leader` | Start or continue any work: a task, a problem in words, or "what is next?". Runs the team from the first word to ready to merge. |
+| `/task-release-master` | Merge a finished task: checks the definition of done again on the newest commit and asks you for one yes. |
+| `/task-designer` | Work on the look of a screen directly, without the Leader. |
+| `/task-reviewer` | Review any pull request and post a verdict on it. Changes nothing. |
 
-Tasks are tracked in `insightFlow/workTasks/` as sharded JSON files (legacy projects: `workTasks/`). Use the insight-flow CLI or slash commands to manage them.
+The order is Designer or Developer, Tester, Reviewer, Documenter, Release master. The Leader calls them as subagents (`.claude/agents/team-*.md`), checks what they claim and keeps the task's status. Only the Release master merges, after the owner's yes. The team's rules are in `.claude/skills/delivery-rules/SKILL.md`. The rest of this file and the project's own `rules/` win over them.
 
-## Commands
+Before you start something, search whether it was solved before. Tasks live in Tasks when its tools are connected (`search_tasks`, `get_task`, `create_task`). Otherwise they live in insight-flow's tracker:
 
 ```bash
-insight-flow create --title "..." --type feat|fix|rework --priority high|medium|low --tags a,b
-insight-flow current                    # Show active task
-insight-flow list                       # List all tasks
-insight-flow stats                      # Aggregate statistics
-insight-flow next                       # Pick next actionable task
-insight-flow                            # Launch dashboard at http://localhost:6006
+insight-flow list                       # all tasks
+insight-flow show --id Nxx --spec       # one task with its texts
+insight-flow status --id Nxx --status <status> --by <agent>
+insight-flow                            # the dashboard, http://localhost:6006
 ```
 
-## Slash Commands (Cursor Skills)
-
-| Command | Purpose |
-|---------|---------|
-| `/task-analyze` | Pre-taskmaster strategist: challenge the brief, propose alternatives, then hand off to /taskmaster |
-| `/taskmaster` | Create a new task spec (TASK.md + CHECKLIST.md) |
-| `/task-implement` | Implement a task from its spec |
-| `/task-review` | AI code review of implemented task |
-| `/task-human-review` | Record human review feedback |
-| `/task-review-fix` | Fix issues from review |
-| `/task-git` | Branch, commit, push, PR, merge |
-| `/task-incident` | Track production incidents |
-| `/task-request-changes` | Request post-implementation changes |
-| `/taskmaster-change` | Modify an existing task spec |
-
-## Task Lifecycle
-
-```
-ready -> in-progress -> implemented -> reviewing -> approved -> pushed -> merged
-                                          |
-                                     fix-needed -> fixing -> fixed -> (re-review)
-```
-
-## Conventions
-
-- Task IDs: N00, N01, N02, ...
-- Task folders: `insightFlow/workTasks/Nxx-short-title/` containing TASK.md + CHECKLIST.md
-- Branches: `<type>/Nxx-short-title` (e.g., `feat/N00-add-auth`)
-- Commits: conventional commits (feat, fix, refactor, docs, chore, etc.)
-- Tracker commands: `insight-flow <command>` (run `insight-flow help` for the full list)
+Statuses: `ready`, `in-design`, `in-development`, `in-testing`, `in-review`, `changes-requested`, `in-docs`, `needs-decision`, `ready-to-merge`, `merge-blocked`, `done`, `cancelled`. Change them with the command, never in the files.
 <!-- taskflow:end -->

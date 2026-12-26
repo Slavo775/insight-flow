@@ -6,7 +6,7 @@
 
 > A workbench for AI-assisted task lifecycle management — CLI plus a live React dashboard.
 
-insight-flow gives your AI coding agents a structured task lifecycle. It plugs into Claude Code (and Cursor) as slash commands that drive each task from **spec → implement → review → fix → ship**, tracks the state in sharded JSON files on disk, and serves a live **React + Vite** dashboard that visualizes the pipeline, the lifecycle timeline, fix-loop hotspots, per-task review history, and your project's **flows**.
+insight-flow gives your AI coding agents a structured task lifecycle. It plugs into Claude Code as a small team: a **Leader** takes a task from your first words to _ready to merge_ and runs a Designer, Developer, Tester, Reviewer and Documenter, and a **Release master** merges it after your yes. If you would rather run every step yourself, with Claude Code or Cursor, there are slash commands for that too. insight-flow tracks the state in sharded JSON files on disk, and serves a live **React + Vite** dashboard that visualizes the pipeline, the lifecycle timeline, fix-loop hotspots, per-task review history, and your project's **flows**.
 
 **📖 [Full documentation →](https://slavo775.github.io/insight-flow/)**
 
@@ -30,8 +30,11 @@ npx insight-flow        # launch dashboard
 Run this inside your project root (the directory that contains your code):
 
 ```bash
-insight-flow init
+insight-flow init                  # the Delivery team
+insight-flow init --flow default   # step by step: one command for each step
 ```
+
+A project that was initialized before keeps the flow it has. Switch it on the flow's page in the dashboard (**Use in this project**) or with `insight-flow use-flow <id>`.
 
 Add `--examples` to get commented config examples in `taskflow.config.json`. New projects have the **activity engine on by default**.
 
@@ -47,7 +50,7 @@ insight-flow scaffolds the same agent skills for one or more editors. By default
 
 ```bash
 insight-flow init --editor claude   # Claude Code only — .claude/commands/*.md + CLAUDE.md
-insight-flow init --editor cursor   # Cursor only — .cursor/skills/<name>/SKILL.md + AGENTS.md
+insight-flow init --editor cursor   # Cursor only — .cursor/skills/<name>/SKILL.md + AGENTS.md, step by step
 insight-flow init --editor all      # both
 ```
 
@@ -62,16 +65,10 @@ Re-running `init` on an existing project is safe — it skips files that already
 | `taskflow.config.json` | Project config (port, activity engine, agent permissions, …) |
 | `insightFlow/workTasks/master.json` | Task metadata + shard index |
 | `insightFlow/workTasks/tasks-N00-N09.json` | First task shard |
-| `.claude/commands/task-analyze.md` | `/task-analyze` slash command (pre-taskmaster strategist) |
-| `.claude/commands/taskmaster.md` | `/taskmaster` slash command |
-| `.claude/commands/task-implement.md` | `/task-implement` slash command |
-| `.claude/commands/task-review.md` | `/task-review` slash command |
-| `.claude/commands/task-review-fix.md` | `/task-review-fix` slash command |
-| `.claude/commands/task-human-review.md` | `/task-human-review` slash command |
-| `.claude/commands/task-git.md` | `/task-git` slash command |
-| `.claude/commands/task-incident.md` | `/task-incident` slash command |
-| `.claude/commands/task-request-changes.md` | `/task-request-changes` slash command |
-| `.claude/commands/taskmaster-change.md` | `/taskmaster-change` slash command |
+| `.claude/commands/task-leader.md`, `task-release-master.md`, `task-designer.md`, `task-reviewer.md` | The commands of the Delivery team |
+| `.claude/agents/team-*.md` | Its roles: Designer, Developer, Tester, Reviewer, Documenter |
+| `.claude/skills/delivery-rules/SKILL.md` | The rules that every role reads first |
+| `.claude/commands/task-analyze.md`, `taskmaster.md`, `task-implement.md`, … | With `--flow default` instead of the three rows above: one command for each step ([list](#slash-commands-claude-code)) |
 | `.claude/roles/` | Role spec markdown templates (source of truth for each skill) |
 | `AGENT_ENFORCEMENT.md` | Agent enforcement rules (git permissions, task-file mutation guard) — always regenerated from config |
 | `CLAUDE.md` | Created or updated with insight-flow context block |
@@ -88,13 +85,15 @@ The table above shows the **Claude Code** layout. With `--editor cursor`, init i
 
 Open Claude Code (or restart it if it was already running) in the project root. The slash commands from `.claude/commands/` are loaded automatically — you should see them in `/` autocomplete.
 
-Verify by typing `/taskmaster` — it should launch the task creation flow.
+Verify by typing `/task-leader` — without a task it tells you how things are in the project.
 
 If you added hooks and Claude Code was already open, **restart the session** for hooks to take effect (`/exit` then reopen).
 
 ### 5. Configure for your stack
 
-insight-flow ships zero technology assumptions.
+insight-flow ships zero technology assumptions. The Delivery team takes everything it needs from the project's own `CLAUDE.md` and `rules/`: which checks must pass, how to run the product, how you merge. Write it there.
+
+For the step-by-step commands there is one more way:
 
 > **`agents.extend` is deprecated** (removed in a future release). It still works for now, but prefer authoring a custom flow/agent (see the composer authoring flow) over `agents.extend` for new projects.
 
@@ -118,14 +117,16 @@ See [Extending built-in agents](#extending-built-in-agents) for the full list of
 ### 6. Create your first task and launch the dashboard
 
 ```bash
-# Create a task
-insight-flow create --title "Add auth to dashboard" --type feat --priority high --tags web,auth
-
-# Launch the dashboard
 insight-flow            # opens http://localhost:6006
 ```
 
-From here, use slash commands in Claude Code to drive the full lifecycle: `/taskmaster` → `/task-implement` → `/task-review` → `/task-git`.
+In Claude Code, say what you want:
+
+```
+/task-leader Orders can be exported to CSV
+```
+
+The Leader finds out whether it was solved before, asks what is open, writes the task and runs the team. When it is ready to merge, `/task-release-master` checks it once more, asks for your yes and merges it. With the step-by-step flow you drive it yourself: `/taskmaster` → `/task-implement` → `/task-review` → `/task-git`.
 
 ## How it works
 
@@ -470,7 +471,16 @@ When the panel is enabled but the hook is missing, the dashboard renders a clear
 
 ## Slash commands (Claude Code)
 
-`insight-flow init` writes ten slash commands to `.claude/commands/`:
+The **Delivery team** (new projects):
+
+| Command | Purpose |
+| --- | --- |
+| `/task-leader` | Take a new task or go on with one; without a task, say how things are and what is next |
+| `/task-release-master` | Check a finished task on its newest commit, ask for your yes, merge it |
+| `/task-designer` | Run the Designer alone, for a change that is only about the look |
+| `/task-reviewer` | Review any pull request and leave a verdict on it |
+
+**Step by step** (`insight-flow init --flow default` or `insight-flow use-flow default`):
 
 | Command                 | Purpose                                                |
 | ----------------------- | ------------------------------------------------------ |

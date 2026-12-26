@@ -24,7 +24,7 @@ up until it re-reads that scaffolding.
 
 **Fix:** restart the session. In Claude Code, `/exit` and reopen the project (or
 start a fresh `claude` session in the project root). The new slash commands
-(`/taskmaster`, `/task-implement`, …) and the lifecycle hooks load on the next
+(`/task-leader`, or `/taskmaster`, `/task-implement`, …) and the lifecycle hooks load on the next
 start.
 
 See [CLI → Events & hooks](../cli/events-and-hooks.md) for what the hooks emit.

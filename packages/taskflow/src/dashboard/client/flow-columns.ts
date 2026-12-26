@@ -5,7 +5,7 @@
 // canonical 6-column board / canonical styling is the fallback — no flash.
 import { useEffect, useMemo, useState } from "react";
 import { fetchProjects, type ProjectSummaryDto } from "./api.js";
-import { buildColumns, COLUMNS, type Column, type FlowStatus } from "./lib.js";
+import { boardColumns, COLUMNS, type Column, type FlowStatus, type Task } from "./lib.js";
 
 let cached: Promise<ProjectSummaryDto[]> | null = null;
 
@@ -36,10 +36,10 @@ function useFlows(): ProjectSummaryDto[] | null {
   return flows;
 }
 
-/** N129 — kanban columns from the union of flow statuses (canonical fallback). */
-export function useFlowColumns(): Column[] {
+/** N129 — kanban columns from the statuses of the flows in use (canonical fallback). */
+export function useFlowColumns(tasks: Task[]): Column[] {
   const flows = useFlows();
-  return useMemo(() => (flows ? buildColumns(flows) : COLUMNS), [flows]);
+  return useMemo(() => (flows ? boardColumns(flows, tasks) : COLUMNS), [flows, tasks]);
 }
 
 /** N130 — flowId → its status set, for per-flow badge/label/color resolution. */

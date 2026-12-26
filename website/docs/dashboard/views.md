@@ -30,8 +30,8 @@ _Screenshot to add: the Kanban board showing tasks in flow-status columns._
 - **Aggregate stats** — a strip of summary counts (totals and per-status
   tallies) sits above the columns.
 - **Flow-status columns** — the columns are derived from the statuses of the
-  bound [flow](../concepts/flows.md), so a custom flow with custom states shows
-  its own columns. Click any card to open its detail panel.
+  [flows](../concepts/flows.md) in use: the project's own flow and the flows of its
+  tasks. Click any card to open its detail panel.
 
 Notification and sound settings are not on the project dashboard — they live in
 the [hub](../built-ins/master-server.md), which is the single notifier. Open
@@ -123,13 +123,15 @@ _Screenshot to add: the flow editor with the lifecycle graph and the sidebar of 
 (save as `static/img/dashboard/project.png`, then embed here)
 :::
 
-- **Flows** — every flow is listed in the sidebar (the shipped default is
-  badged). Custom flows can be deleted, set as the binding default, or
-  duplicated as a starting point for a new one.
+- **Flows** — every flow is listed in the sidebar. The one that the project works
+  with is marked _in use_; **Use in this project** on another one switches to it
+  (the same as `insight-flow use-flow <id>`). Custom flows can be deleted, set as the
+  binding default, or duplicated as a starting point for a new one.
 - **Agents** — the flow's agent set, with its **entry agents** (start points)
   marked ★.
 - **Flow graph** — a map of the lifecycle: nodes are agents, edges are the
-  handovers between statuses. In **edit flow** mode you can drag nodes, wire
+  handovers between statuses, and dashed nodes are the subagents that an agent
+  calls, such as the roles of the [Delivery team](../flow/delivery.md). In **edit flow** mode you can drag nodes, wire
   edges (picking the trigger status for each), and manage **custom states**
   that alias onto the canonical task statuses.
 - **Install list** — the modules installed in this flow, with **Install this

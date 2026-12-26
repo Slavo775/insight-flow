@@ -82,7 +82,7 @@ export interface Task {
 // while flow statuses load).
 export type { Column, FlowStatus } from "../../core/kanban.js";
 export {
-  buildColumns,
+  boardColumns,
   orphanStatuses,
   isCanonicalStatus,
   statusLabel,

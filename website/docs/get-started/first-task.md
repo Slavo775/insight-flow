@@ -6,22 +6,43 @@ sidebar_position: 3
 
 # Your first task
 
-:::note Coming soon
-A guided, end-to-end tutorial that walks a brand-new user through a single task
-from creation to merge — the learning-oriented companion to the
-[Getting Started](./getting-started.md) quickstart.
-:::
+One task from your first words to the merge, with the
+[Delivery team](../flow/delivery.md) that every new project gets.
 
-This tutorial will take you, step by step, through one complete task lifecycle:
+## 1. Say what you want
 
-1. **Analyze & specify** — `/task-analyze` to pressure-test the idea, then `/taskmaster` to write `TASK.md` + `CHECKLIST.md`.
-2. **Implement** — `/task-implement` against the spec.
-3. **Review** — `/task-review` (AI) and `/task-human-review` (you).
-4. **Ship** — `/task-git` to branch, push, open a PR, and merge.
+```
+/task-leader Orders can be exported to CSV
+```
 
-Each step will show the exact commands, the expected output, and how the
-dashboard reflects the task moving through its flow.
+The Leader reads the project's rules and docs, looks for a task that solved the same
+thing before, and challenges the idea: is this the real need, is there a simpler way?
+It asks you only what it can't find out. Then it writes the task with a list of what
+must hold when it is done, and asks for **one yes** to what will leave your computer:
+the branch, the pull request and the comments on it.
 
-Until this lesson lands, the [Getting Started](./getting-started.md) guide is the
-fastest path to a working setup, and the [CLI reference](../cli/index.md) +
-[Agents](../agents/index.md) cover each command and slash command in depth.
+## 2. Watch it, or do something else
+
+The Leader calls the roles one after another. On the dashboard the task moves through
+_in development_, _in testing_, _in review_ and _in docs_, and the map on its page marks
+who has it. A rejected task goes back to its author with the findings.
+
+The team stops and asks you when a decision is yours, and after the third failed round.
+
+## 3. Merge
+
+When the Leader reports that the task is ready:
+
+```
+/task-release-master N00
+```
+
+The Release master checks everything once more on the newest commit, shows you the pull
+request with its checks and verdicts, and merges after your yes. Then it closes the task
+and writes down how it was solved, so that the next search finds it.
+
+## Where to next
+
+- [The Delivery team](../flow/delivery.md): every command, role and status.
+- Would you rather run each step yourself? Use the
+  [step-by-step flow](../flow/index.md#step-by-step).

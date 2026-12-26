@@ -32,8 +32,9 @@ An edge may also carry a `handover` (project-scoped) — see
 ## Statuses are the flow's own
 
 `statuses` is the flow's status universe — each entry has an `id` (the value a
-task stores in `Task.status`), a display `title`, an optional `color`, and an
-optional `terminal` flag for end states. The shipped default flow declares the
+task stores in `Task.status`), a display `title`, an optional `color`, an
+optional `terminal` flag for end states, and an optional `by`: the agent or subagent
+that works on a task in this status, which the map then marks. The shipped default flow declares the
 canonical status set verbatim, so its behavior is byte-identical to the built-in
 lifecycle. A flow that declares no statuses falls back to the canonical universe
 (back-compat for older custom flows). Flows may also declare `states` — display
@@ -48,7 +49,8 @@ binding is resolved at create time from the project's
 
 - `flows.byType[<task type>]` is checked first (e.g. route `fix` tasks to
   `custom:hotfix`),
-- otherwise `flows.defaultFlow` (which itself defaults to `"default"`),
+- otherwise `flows.defaultFlow` (which itself defaults to `"default"`; `init` writes
+  `"delivery"` into a new project),
 - an unknown mapped flow falls back to `"default"` (non-fatal).
 
 Invoking an `entryAgent` is the other way a task binds: a command-installed entry
@@ -59,8 +61,9 @@ task travels.
 
 ## The default lifecycle
 
-The shipped flow (`packages/taskflow/src/agents/project/default.json`) is the
-canonical lifecycle — strategy → spec → implementation → a review loop → a human
+New projects start with the [Delivery team](../flow/delivery.md). The other shipped
+flow (`packages/taskflow/src/agents/project/default.json`) is the step-by-step
+lifecycle — strategy → spec → implementation → a review loop → a human
 gate, with change-request and incident side-flows. Its entry agents are
 `task-analyze` and `taskmaster`:
 

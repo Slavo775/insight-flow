@@ -296,10 +296,23 @@ test("/api/agents exposes an agent's subagents", async () => {
 test("projects list and ?id= lookup", async () => {
   await withServer(async () => {
     let list = await (await api("/api/projects", "GET")).json();
-    // N194 — two built-in flows now ship: `default` + `composer-authoring`.
-    const builtinIds = list.projects.filter((p) => p.source === "builtin").map((p) => p.id).sort();
-    assert.deepEqual(builtinIds, ["composer-authoring", "default"]);
+    // The built-in flows: the Delivery team, the step-by-step `default`, composer authoring.
+    const builtinIds = list.projects
+      .filter((p) => p.source === "builtin")
+      .map((p) => p.id)
+      .sort();
+    assert.deepEqual(builtinIds, ["composer-authoring", "default", "delivery"]);
     assert.ok(list.projects.find((p) => p.id === "default" && p.source === "builtin"));
+
+    // The page of a flow gets the roles that its agents call.
+    const delivery = await (await api("/api/project?id=delivery", "GET")).json();
+    assert.deepEqual(
+      delivery.team.map((x) => [x.id, x.calledBy]).sort(),
+      ["designer", "developer", "documenter", "reviewer", "tester"].map((r) => [
+        `delivery/${r}`,
+        ["leader"],
+      ]),
+    );
 
     const def = await (await api("/api/project", "GET")).json();
     const dup = {
@@ -312,7 +325,7 @@ test("projects list and ?id= lookup", async () => {
     assert.equal((await api("/api/projects", "POST", dup)).status, 201);
 
     list = await (await api("/api/projects", "GET")).json();
-    assert.equal(list.projects.length, 3); // default + composer-authoring + custom:hotfix2
+    assert.equal(list.projects.length, 4); // the three built-in flows + custom:hotfix2
     const custom = list.projects.find((p) => p.id === "custom:hotfix2");
     assert.equal(custom.source, "custom");
     assert.equal(custom.flowCount, def.flow.length);
@@ -703,10 +716,7 @@ test("flow install plan lists artifacts from agents + install (deduped)", async 
       assert.match(s.target, /\.mcp\.json|\.claude\//);
     }
     // unknown flow → 404
-    assert.equal(
-      (await api("/api/install-plan?kind=flow&id=custom%3Aghost", "GET")).status,
-      404,
-    );
+    assert.equal((await api("/api/install-plan?kind=flow&id=custom%3Aghost", "GET")).status, 404);
   });
 });
 

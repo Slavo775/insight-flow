@@ -505,6 +505,41 @@ function applySubagents(
 }
 
 /**
+ * The files an install would write over although they are somebody else's: they are there,
+ * no install target owns them, and they say something different. For a caller that wants to
+ * ask first instead of replacing a file that a person wrote.
+ */
+export function foreignFiles(projectRoot: string, artifacts: AgentArtifacts): string[] {
+  const parsed = readJson<Partial<ManagedManifest>>(join(projectRoot, MANIFEST_PATH), {});
+  const ours = collectOtherClaims({ agents: parsed.agents ?? {} }, "");
+  const withEnd = (text: string): string => (text.endsWith("\n") ? text : text + "\n");
+  const writes: { claim: string; target: string; body: string }[] = [
+    ...artifacts.skills.map((s) => ({
+      claim: claimKey(s.name, "skill"),
+      target: `.claude/skills/${s.name}/SKILL.md`,
+      body: withEnd(s.content),
+    })),
+    ...artifacts.commands.map((c) => ({
+      claim: claimKey(c.name, c.as),
+      target:
+        c.as === "skill" ? `.claude/skills/${c.name}/SKILL.md` : `.claude/commands/${c.name}.md`,
+      body: withEnd(c.body),
+    })),
+    ...artifacts.subagents.map((s) => ({
+      claim: `agents/${s.name}`,
+      target: `.claude/agents/${s.name}.md`,
+      body: subagentFile(s),
+    })),
+  ];
+  return writes
+    .filter(({ claim, target, body }) => {
+      const path = join(projectRoot, target);
+      return !ours.has(claim) && existsSync(path) && readFileSync(path, "utf-8") !== body;
+    })
+    .map((w) => w.target);
+}
+
+/**
  * Rename a manifest bucket (N96: the N94-era `activity` bucket becomes the
  * project bucket `project:default`). No-op when `from` is absent or `to`
  * already exists.

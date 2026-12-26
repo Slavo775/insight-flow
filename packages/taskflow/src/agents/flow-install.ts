@@ -319,14 +319,16 @@ function resolveInstallValues(
 /**
  * Execute the install plan for a target over its manifest bucket. `force`
  * overwrites a conflicting `.mcp.json` entry (the prior value is snapshotted in
- * the manifest for the N172 uninstall-undo). Returns the per-target emit reports.
+ * the manifest for the N172 uninstall-undo). `hooks: false` leaves the target's hooks
+ * out, for a project that said no to them. Returns the per-target emit reports.
  */
 export function executeInstall(
   t: InstallTarget,
   projectRoot: string,
-  opts: { values?: Record<string, string>; force?: boolean } = {},
+  opts: { values?: Record<string, string>; force?: boolean; hooks?: boolean } = {},
 ): EmitReport[] {
-  const art = targetArtifacts(t); // throws Unknown/NotInstallable
+  const all = targetArtifacts(t); // throws Unknown/NotInstallable
+  const art = opts.hooks === false ? { ...all, hooks: [] } : all;
   const values = resolveInstallValues(art, projectRoot, opts.values ?? {});
   return applyArtifacts(
     art,

@@ -12,14 +12,38 @@ A workbench for AI-assisted task lifecycle management — CLI plus a built-in li
 # Initialize in your project
 npx insight-flow init
 
-# Create your first task
-insight-flow create --title "Add user auth" --type feat --priority high --tags auth,api
-
 # Launch the dashboard
 insight-flow
 ```
 
-The dashboard opens at `http://localhost:6006` with live-reload — create tasks in one terminal, see them appear instantly in the browser.
+Then open Claude Code in the project and say what you want:
+
+```
+/task-leader Orders can be exported to CSV
+```
+
+The dashboard opens at `http://localhost:6006` and shows the task as it moves.
+
+## The Delivery team
+
+Every new project gets a **Leader** that takes a task from your first words to _ready to merge_ and runs a team that can't do each other's job:
+
+```
+Leader ─▶ Designer or Developer ─▶ Tester ─▶ Reviewer ─▶ Documenter ─▶ Release master
+```
+
+| Command | What it does |
+| --- | --- |
+| `/task-leader` | Takes a new task or goes on with one. Without a task it says how things are and what is next. |
+| `/task-release-master` | Checks a finished task on its newest commit, asks for your yes, merges it. |
+| `/task-designer` | Runs the Designer alone, for a change that is only about the look. |
+| `/task-reviewer` | Reviews any pull request and leaves a verdict on it. |
+
+A rejected task goes back to its author, after the third failed round the team asks you, and nothing is merged without your yes. The task lives in insight-flow's own tracker, or in a shared task store when one is connected to Claude Code ([which tools it needs](https://slavo775.github.io/insight-flow/docs/flow/delivery#where-the-task-lives)); there the Leader first looks whether the problem was solved before, in any project.
+
+**A project that works another way** keeps its flow. To switch, open **Project** in the dashboard, choose _Delivery team_ and click **Use in this project**, or run `insight-flow use-flow delivery`. The step-by-step commands (`/task-analyze`, `/taskmaster`, `/task-implement`, …) are the flow `default`: the same button, or `insight-flow use-flow default`.
+
+[More about the team →](https://slavo775.github.io/insight-flow/docs/flow/delivery)
 
 ## Install
 
@@ -48,8 +72,9 @@ your-project/
 │   │   └── N00-my-task/        # Task folder (TASK.md, CHECKLIST.md)
 │   └── events/                 # Daily JSONL event backups
 └── .claude/
-    ├── commands/               # Slash commands (/taskmaster, /task-implement, …)
-    ├── roles/                  # Agent role templates (for Claude Code)
+    ├── commands/               # Slash commands (/task-leader, /task-release-master, …)
+    ├── agents/                 # The roles that the Leader calls (team-developer, …)
+    ├── skills/delivery-rules/  # The rules that every role reads first
     └── hooks/                  # Activity + lifecycle hook scripts
 ```
 
@@ -76,6 +101,14 @@ The built-in dev server:
 - Auto-opens the browser
 
 ## CLI Reference
+
+### Flow
+
+```bash
+insight-flow use-flow delivery   # the Delivery team
+insight-flow use-flow default    # step by step
+insight-flow use-flow custom:x   # a flow of your own
+```
 
 ### Task Lifecycle
 

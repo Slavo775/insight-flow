@@ -11,7 +11,14 @@ Each agent is a Claude Code **slash command** with a focused job — analyze, wr
 spec, implement, review, fix, git, and so on. They hand work to one another at the
 [flow's transitions](../flow/transitions.md).
 
-## The 10 agents
+:::info New projects start with the Delivery team
+There you talk to one agent, `/task-leader`, which runs the rest as subagents. Its
+commands and roles are described on the page about the
+[Delivery team](../flow/delivery.md). The agents below belong to the
+[step-by-step flow](../flow/index.md#step-by-step).
+:::
+
+## The 10 agents of the step-by-step flow
 
 | Agent | Command | Role |
 |-------|---------|------|

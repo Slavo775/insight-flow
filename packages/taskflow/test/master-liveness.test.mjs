@@ -593,8 +593,8 @@ test("N222: /api/projects/create forwards install options (composer-authoring fl
       "composer-authoring flow installed through the endpoint",
     );
     assert.ok(
-      existsSync(join(d.path, ".claude/commands/taskmaster.md")),
-      "default flow commands still present",
+      existsSync(join(d.path, ".claude/commands/task-leader.md")),
+      "the project's own flow is still there",
     );
     // N222 review-fix (blocker 1) — a clean install reports no warnings.
     assert.deepEqual(d.warnings, [], "no flow-install warnings on success");

@@ -7,7 +7,7 @@ import { exec, spawn } from "node:child_process";
 import { SseTransport, type Transport } from "../../core/transport.js";
 import { sendJson, readBody, serveStaticFile, MIME } from "../../core/http-util.js";
 import type { TaskflowConfig, HookEventInput, ActivityEvent } from "../../core/types.js";
-import { getWorkDir, setDefaultFlow } from "../../core/config.js";
+import { getWorkDir, resolveConfig, setDefaultFlow } from "../../core/config.js";
 import { claudeStatusFromProjectStatus } from "../../core/activity-status.js";
 import { ActivityEngine, NoopActivityEngine } from "./activity.js";
 import { getNavHtml, getNavCss, getConfigPageHtml } from "./dashboard.js";
@@ -28,6 +28,7 @@ import {
   type ComposedAgent,
 } from "../../agents/compose.js";
 import { DEFAULT_PROJECT, BUILTIN_PROJECTS, isBuiltinProjectId } from "../../agents/project.js";
+import { switchFlow } from "../../agents/switch-flow.js";
 import {
   targetArtifacts,
   planFromArtifacts,
@@ -95,6 +96,17 @@ function mergedView(): {
 const DASHBOARD_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "dashboard");
 
 const WATCH_DEBOUNCE_MS = 100;
+
+/** The flow this project works with: the one new tasks are bound to. */
+function currentFlowId(flows: Record<string, unknown>): string {
+  try {
+    const id = resolveConfig(resolveProjectRoot()).flows?.defaultFlow;
+    if (id && flows[id]) return id;
+  } catch {
+    // An unreadable config is reported elsewhere.
+  }
+  return DEFAULT_PROJECT.id;
+}
 
 /**
  * Inflate a shard JSON string with reviews/incidents loaded from each task's
@@ -998,13 +1010,46 @@ export function startServer(config: TaskflowConfig, port?: number): void {
       return;
     }
 
+    // Make this project work with a flow, in one step: install its files, bind new
+    // tasks to it, write its commands into CLAUDE.md. The same as `use-flow`.
+    if (url.pathname === "/api/use-flow" && req.method === "POST") {
+      // It writes files, so a page of another site that the browser has open can't ask for it.
+      const from = req.headers["sec-fetch-site"];
+      if (from && from !== "same-origin" && from !== "none") {
+        sendJson(res, 403, { ok: false, error: "cross-site request refused" });
+        return;
+      }
+      void readBody(req, res).then((body) => {
+        if (body === null) return;
+        try {
+          const flowId = (JSON.parse(body || "{}") as { flowId?: string }).flowId;
+          if (!flowId || !mergedProjectsView()[flowId]) {
+            sendJson(res, 400, { ok: false, error: `unknown flow '${flowId ?? ""}'` });
+            return;
+          }
+          const { reports, removed, kept } = switchFlow(flowId, resolveProjectRoot());
+          transport.emit("custom-defs-changed", { at: new Date().toISOString() });
+          sendJson(res, 200, {
+            ok: true,
+            flow: flowId,
+            files: reports.filter((r) => r.action !== "unchanged").length,
+            removed,
+            kept,
+          });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: (err as Error).message });
+        }
+      });
+      return;
+    }
+
     // N96 — the project layer: agents, flow edges, global install.
     // N108 — `?id=` selects any flow from the merged view (default when absent,
     // keeping N96/N104 consumers untouched); /api/projects lists them all.
     if (url.pathname === "/api/project") {
       const { modules: moduleRegistry, agents: composedAgents } = mergedView();
       const projects = mergedProjectsView();
-      const requestedId = url.searchParams.get("id") ?? DEFAULT_PROJECT.id;
+      const requestedId = url.searchParams.get("id") ?? currentFlowId(projects);
       const project = projects[requestedId];
       if (!project) {
         sendJson(res, 404, { error: `unknown project '${requestedId}'` });
@@ -1022,6 +1067,13 @@ export function startServer(config: TaskflowConfig, port?: number): void {
           ? undefined
           : (definitionRevision("projects", project.id) ?? undefined),
         agentTitles: Object.fromEntries(project.agents.map((a) => [a, agentTitle(a)])),
+        team: [...new Set(project.agents.flatMap((a) => composedAgents[a]?.subagents ?? []))].map(
+          (id) => ({
+            id,
+            title: moduleRegistry[id]?.title ?? id,
+            calledBy: project.agents.filter((a) => composedAgents[a]?.subagents?.includes(id)),
+          }),
+        ),
         installModules: project.install.map((id) => {
           const mod = moduleRegistry[id];
           return { id, title: mod?.title ?? id, kind: mod?.kind ?? "unknown" };
@@ -1220,8 +1272,12 @@ export function startServer(config: TaskflowConfig, port?: number): void {
     }
 
     if (url.pathname === "/api/projects" && (req.method ?? "GET") === "GET") {
-      const projects = Object.values(mergedProjectsView()).map((p) => ({
+      const view = mergedProjectsView();
+      const current = currentFlowId(view);
+      const projects = Object.values(view).map((p) => ({
         id: p.id,
+        // The flow that new tasks are bound to.
+        current: p.id === current,
         title: p.title,
         description: p.description,
         source: isBuiltinProjectId(p.id) ? "builtin" : "custom",

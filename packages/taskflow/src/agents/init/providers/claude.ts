@@ -16,6 +16,7 @@ export const claudeProvider: EditorProvider = {
   },
 
   writeSkills(ctx: ProviderContext): void {
+    const say = ctx.say ?? console.log;
     const commandsDir = resolve(ctx.cwd, ".claude", "commands");
     if (!existsSync(commandsDir)) {
       mkdirSync(commandsDir, { recursive: true });
@@ -23,6 +24,7 @@ export const claudeProvider: EditorProvider = {
     let created = 0;
     let skipped = 0;
     for (const skill of ctx.skills) {
+      if (skill.installed) continue;
       const dest = resolve(commandsDir, `${basename(skill.name)}.md`);
       if (!existsSync(dest) || ctx.force || skill.overwrite) {
         writeFileSync(dest, skill.body);
@@ -37,16 +39,20 @@ export const claudeProvider: EditorProvider = {
       }
     }
     if (created > 0) {
-      console.log(`[claude] Wrote ${created} skill command(s) to .claude/commands/`);
+      say(`[claude] Wrote ${created} skill command(s) to .claude/commands/`);
     }
     if (skipped > 0) {
-      console.log(`[claude] Skipped ${skipped} existing skill command(s) in .claude/commands/`);
+      say(`[claude] Skipped ${skipped} existing skill command(s) in .claude/commands/`);
     }
   },
 
   writeContext(ctx: ProviderContext): void {
-    const section = generateContextSection(ctx.config, ctx.skills, { editorLabel: "Claude Code" });
+    const say = ctx.say ?? console.log;
+    const section = generateContextSection(ctx.config, ctx.skills, {
+      editorLabel: "Claude Code",
+      flow: ctx.flow,
+    });
     const action = upsertMarkerSection(resolve(ctx.cwd, "CLAUDE.md"), section);
-    console.log(`[claude] ${action} insight-flow section in CLAUDE.md`);
+    say(`[claude] ${action} insight-flow section in CLAUDE.md`);
   },
 };

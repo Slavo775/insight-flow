@@ -227,6 +227,8 @@ export interface ProjectDto {
   states?: { id: string; title: string; color?: string; mapsTo: string }[];
   /** N128/N155 — the flow's own status set (drives flow-aware trigger pickers). */
   statuses?: FlowStatus[];
+  /** The subagents that the flow's agents call, and which of the agents call them. */
+  team?: { id: string; title: string; calledBy: string[] }[];
   agentTitles: Record<string, string>;
   installModules: { id: string; title: string; kind: string }[];
 }
@@ -242,6 +244,8 @@ export interface ProjectSummaryDto {
   title: string;
   description?: string;
   source: "builtin" | "custom";
+  /** The flow this project works with: new tasks are bound to it. */
+  current?: boolean;
   agentCount: number;
   flowCount: number;
   /** N122 — the flow's main/entry agent(s); empty ⇒ not selectable by agent. */
@@ -419,6 +423,18 @@ export async function setDefaultFlow(flowId: string): Promise<void> {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error ?? `request failed (${res.status})`);
   }
+}
+
+/** Switch the project to a flow: its files, the binding of new tasks, CLAUDE.md. */
+export async function switchToFlow(flowId: string): Promise<{ files: number; kept: string[] }> {
+  const res = await apiFetch("/api/use-flow", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ flowId }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `request failed (${res.status})`);
+  return body;
 }
 
 /** Markdown content behind an include module's @ref, or null if not present. */

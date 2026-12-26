@@ -1213,6 +1213,7 @@ export async function startMasterServer(
           activity?: unknown;
           registerHub?: unknown;
           editor?: unknown;
+          flow?: unknown;
           installFlows?: unknown;
           gitIgnore?: unknown;
           location?: unknown;
@@ -1267,6 +1268,8 @@ export async function startMasterServer(
         const installFlows = Array.isArray(parsed.installFlows)
           ? parsed.installFlows.filter((f): f is string => f === "composer-authoring")
           : undefined;
+        const flow =
+          parsed.flow === "default" || parsed.flow === "delivery" ? parsed.flow : undefined;
         // N233 — how to gitignore the new project's footprint. Only honored when
         // the chosen parent is itself a git repo root (shallow, no walking up).
         const gitIgnore =
@@ -1284,6 +1287,7 @@ export async function startMasterServer(
             activity: parsed.activity === undefined ? undefined : parsed.activity === true,
             registerHub: parsed.registerHub === true,
             editor,
+            flow,
             installFlows,
           });
           flowErrors = result.flowErrors;

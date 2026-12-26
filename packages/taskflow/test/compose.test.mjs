@@ -21,6 +21,7 @@ import {
   COMPOSED_AGENTS,
   AUTHORING_PROJECT,
   BUILTIN_PROJECTS,
+  DELIVERY_PROJECT,
   suggestNextSteps,
   flowRequiredInputs,
   buildEnforcementBlock,
@@ -123,6 +124,13 @@ test("registry holds shared include + section modules and role-scoped modules", 
 
 test("N98: every composed agent carries the visible baseline trio in order", () => {
   for (const [id, def] of Object.entries(COMPOSED_AGENTS)) {
+    // The Delivery flow has its own rules in one file that all its roles read. The trio
+    // speaks about the step-by-step commands and tells an agent to call no subagents.
+    if (DELIVERY_PROJECT.agents.includes(id)) {
+      const text = composeAgentById(id);
+      assert.ok(text.includes(".claude/skills/delivery-rules/SKILL.md"), `${id} names the rules`);
+      continue;
+    }
     for (const base of ["security", "enforcement", "protocol"]) {
       assert.ok(def.modules.includes(base), `${id} missing baseline module ${base}`);
     }

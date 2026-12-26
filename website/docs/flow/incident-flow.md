@@ -1,7 +1,7 @@
 ---
 title: Incident flow
 sidebar_label: Incident flow
-sidebar_position: 5
+sidebar_position: 6
 ---
 
 # Incident flow

@@ -10,7 +10,7 @@ import { installCursorHooks } from "../../cursor-hooks.js";
  * cursor.com/docs/skills) followed by the canonical body with Claude-only bits
  * removed. The description is double-quoted so colons/slashes stay valid YAML.
  */
-function renderCursorSkill(skill: SkillDef): string {
+export function renderCursorSkill(skill: SkillDef): string {
   const description = skill.description.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const frontmatter = `---\nname: ${skill.name}\ndescription: "${description}"\n---\n\n`;
   return frontmatter + toCursorBody(skill.body);
@@ -30,6 +30,7 @@ export const cursorProvider: EditorProvider = {
   },
 
   writeSkills(ctx: ProviderContext): void {
+    const say = ctx.say ?? console.log;
     const skillsRoot = resolve(ctx.cwd, ".cursor", "skills");
     let created = 0;
     let skipped = 0;
@@ -47,28 +48,33 @@ export const cursorProvider: EditorProvider = {
       }
     }
     if (created > 0) {
-      console.log(`[cursor] Wrote ${created} skill(s) to .cursor/skills/<name>/SKILL.md`);
+      say(`[cursor] Wrote ${created} skill(s) to .cursor/skills/<name>/SKILL.md`);
     }
     if (skipped > 0) {
-      console.log(`[cursor] Skipped ${skipped} existing skill(s) in .cursor/skills/`);
+      say(`[cursor] Skipped ${skipped} existing skill(s) in .cursor/skills/`);
     }
   },
 
   writeContext(ctx: ProviderContext): void {
-    const section = generateContextSection(ctx.config, ctx.skills, { editorLabel: "Cursor" });
+    const say = ctx.say ?? console.log;
+    const section = generateContextSection(ctx.config, ctx.skills, {
+      editorLabel: "Cursor",
+      flow: ctx.flow,
+    });
     const action = upsertMarkerSection(resolve(ctx.cwd, "AGENTS.md"), section);
-    console.log(`[cursor] ${action} insight-flow section in AGENTS.md`);
+    say(`[cursor] ${action} insight-flow section in AGENTS.md`);
   },
 
   writeHooks(ctx: ProviderContext): void {
+    const say = ctx.say ?? console.log;
     const result = installCursorHooks(ctx.cwd, ctx.force);
     if (result.configWritten || result.hooksWritten > 0) {
-      console.log(
+      say(
         `[cursor] Wrote .cursor/hooks.json + ${result.hooksWritten} hook script(s) (events, stop/notify, approval gate)`,
       );
-      console.log("  → restart Cursor for the hooks to take effect");
+      say("  → restart Cursor for the hooks to take effect");
     } else {
-      console.log("[cursor] Cursor hooks already present, skipping.");
+      say("[cursor] Cursor hooks already present, skipping.");
     }
   },
 };

@@ -10,9 +10,9 @@ slug: /getting-started
 This page takes you from zero to a running dashboard with your first task.
 
 :::tip insight-flow is agent-driven
-In normal use you **don't run the task commands by hand**. The [agents](../agents/index.md)
-— Claude Code slash commands like `/task-analyze`, `/taskmaster`, `/task-implement` —
-create tasks and drive the whole lifecycle *with* you. The CLI commands shown below are
+In normal use you **don't run the task commands by hand**. You tell the
+[Leader](../flow/delivery.md) in Claude Code what you want (`/task-leader`), and it runs
+the whole lifecycle *with* you. The CLI commands shown below are
 what the agents call under the hood; you're welcome to run them directly, but you rarely
 need to. Think of insight-flow as the engine the agents drive, plus a dashboard for you
 to watch.
@@ -40,10 +40,14 @@ launch its dashboard. The rest of this page uses the terminal directly.
 npx insight-flow init
 ```
 
-`init` scaffolds the agent role files, slash commands, and a `taskflow.config.json`
-with **zero technology assumptions** — no package manager, language toolchain, or
-git host is baked in. You add your own stack-specific commands via the
-[`agents.extend`](../agents/index.md#extending-agents) mechanism.
+`init` scaffolds the [Delivery team](../flow/delivery.md) — its slash commands, roles
+and rules — and a `taskflow.config.json`, with **zero technology assumptions**: no
+package manager, language toolchain, or git host is baked in. The team takes your
+checks and your way of merging from the project's `CLAUDE.md`, so write them there.
+
+Would you rather run each step yourself? `npx insight-flow init --flow default` sets up
+the [step-by-step flow](../flow/index.md#step-by-step). You can switch later in the
+dashboard.
 
 Optionally install the CLI globally so `insight-flow` is on your PATH everywhere:
 
@@ -57,17 +61,15 @@ There are two ways to create a task — **the agent way (normal)** and the manua
 
 ### The agent way (recommended)
 
-In Claude Code, just describe what you want and let the agents do it. Typically you
-start with the strategist, which challenges the brief and then hands off to the
-taskmaster to write the spec:
+In Claude Code, just describe what you want:
 
 ```
-/task-analyze   # discuss the idea; it proposes options
-/taskmaster     # writes the task spec (TASK.md + CHECKLIST.md)
+/task-leader Orders can be exported to CSV
 ```
 
-You don't type any `create` command — `/taskmaster` calls the CLI for you and the new
-task appears on the dashboard. This is how you'll create tasks day to day.
+You don't type any `create` command. The Leader finds out whether the problem was
+solved before, asks what is still open, and writes the task, which then appears on the
+dashboard. This is how you'll create tasks day to day.
 
 ### The manual way (optional)
 
@@ -83,7 +85,7 @@ insight-flow create \
 
 Either way, each task gets a unique `Nxx` ID and a folder under
 `insightFlow/workTasks/` containing a `TASK.md` spec and a `CHECKLIST.md`, and starts
-in the `ready` state of the [default flow](../flow/index.md).
+in the `ready` state of the project's [flow](../flow/index.md).
 
 ## 3. See what to work on
 
@@ -94,9 +96,9 @@ insight-flow list       # everything
 insight-flow stats      # aggregate statistics
 ```
 
-These are mostly **how the agents decide what to do next** — `/task-implement` runs
-`next`, `/task-review` runs `next-review`, and so on. Run them yourself any time you want
-to peek at state, but you don't have to; the dashboard shows the same thing visually.
+These are mostly **how the agents decide what to do next**. Run them yourself any time
+you want to peek at state, but you don't have to: the dashboard shows the same thing
+visually, and `/task-leader` without a task tells you what waits for you and what is next.
 
 ## 4. Launch the dashboard
 
@@ -111,22 +113,23 @@ updates as the CLI (or the agents) change task state.
 
 ## 5. Run the lifecycle with agents
 
-In Claude Code, the work is driven by [agents](../agents/index.md) — slash commands
-that move a task through the [flow](../flow/index.md):
+The Leader calls a Designer or Developer, then a Tester, a Reviewer and a Documenter,
+and asks you only what it can't find out. When the task is ready to merge:
 
 ```
-/task-analyze   → challenge the brief, propose options
-/taskmaster     → write the task spec
-/task-implement → implement it
-/task-review    → AI review
-/task-git       → branch, push, PR, merge
+/task-release-master   → checks it once more, asks for your yes, merges
 ```
+
+With the step-by-step flow you run each part yourself: `/task-analyze`, `/taskmaster`,
+`/task-implement`, `/task-review`, `/task-git`. The [agents](../agents/index.md) page
+describes them.
 
 Prefer to drive it yourself? Every transition also has a plain CLI command — see
 the [CLI reference](../cli/index.md).
 
 ## Next steps
 
-- Understand the [Default Flow](../flow/index.md) your tasks move through.
-- Meet the [Agents](../agents/index.md) and the module model behind them.
+- Meet the [Delivery team](../flow/delivery.md) and the [flow](../flow/index.md) your
+  tasks move through.
+- Read about the [Agents](../agents/index.md) and the module model behind them.
 - Browse the full [CLI](../cli/index.md), grouped by purpose.

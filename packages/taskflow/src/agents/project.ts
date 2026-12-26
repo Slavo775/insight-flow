@@ -17,6 +17,7 @@ import {
 } from "./compose.js";
 import defaultProject from "./project/default.json";
 import authoringProject from "./project/authoring.json";
+import deliveryProject from "./project/delivery.json";
 
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -76,12 +77,27 @@ export const DEFAULT_PROJECT: Project = loadProject(defaultProject);
 export const AUTHORING_PROJECT: Project = loadProject(authoringProject);
 
 /**
+ * The Delivery flow: a Leader runs a team of roles that can't do each other's job, and
+ * a Release master merges after the owner's yes. New projects start with it (see
+ * NEW_PROJECT_FLOW); `default`, the step-by-step lifecycle, stays for the projects that
+ * already use it and for anyone who asks for it.
+ */
+export const DELIVERY_PROJECT: Project = loadProject(deliveryProject);
+
+/**
+ * The flow that `init` gives to a new project. A project that names no flow in its
+ * config keeps `default`, so an upgrade never changes how an existing project works.
+ */
+export const NEW_PROJECT_FLOW = DELIVERY_PROJECT.id;
+
+/**
  * N194 — all shipped (built-in) flows, keyed by id. Generalizes the former
  * "the one built-in project is `default`" assumption so a second built-in flow
  * (authoring) is treated as built-in everywhere: immutable/ejectable like the
  * default, `source: "builtin"`, refused for autonomous MCP edit, etc.
  */
 export const BUILTIN_PROJECTS: Record<string, Project> = {
+  [DELIVERY_PROJECT.id]: DELIVERY_PROJECT,
   [DEFAULT_PROJECT.id]: DEFAULT_PROJECT,
   [AUTHORING_PROJECT.id]: AUTHORING_PROJECT,
 };

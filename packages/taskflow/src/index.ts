@@ -77,6 +77,7 @@ export type { FlowEdge, NextStep, FlowStateDef, AgentHandover } from "./core/flo
 // (TaskStatus the type already exports from core/types; only the const here.)
 export { TASK_STATUSES } from "./core/statuses.js";
 export {
+  boardColumns,
   buildColumns,
   orphanStatuses,
   isCanonicalStatus,
@@ -199,6 +200,8 @@ export type { InstallTarget, TargetKind, InstallStep } from "./agents/flow-insta
 export { validateReferences } from "./dashboard/server/custom-defs.js";
 export {
   DEFAULT_PROJECT,
+  DELIVERY_PROJECT,
+  NEW_PROJECT_FLOW,
   AUTHORING_PROJECT,
   BUILTIN_PROJECTS,
   projectBucketId,

@@ -77,6 +77,7 @@ function layerAgents(project: ProjectDto): Map<string, number> {
 
 const COL_W = 280;
 const ROW_H = 110;
+const TEAM_W = 200;
 
 /**
  * N109 — resolved node positions: the stored hand-arranged layout wins,
@@ -148,9 +149,54 @@ export function FlowMap({
       };
     });
 
+    // The subagents that the agents call: the people behind a Leader. A flow can place
+    // them by hand; otherwise they stand in a row under the map.
+    const team = project.team ?? [];
+    const lowest = Math.max(0, ...project.agents.map((a) => positions[a]?.y ?? 0));
+    const teamNodes: Node[] = team.map((t, i) => {
+      const isCurrent = highlightNodes?.includes(t.id) ?? false;
+      return {
+        id: t.id,
+        position: project.layout?.[t.id] ?? { x: i * (TEAM_W + 40), y: lowest + 1.5 * ROW_H },
+        data: { label: `${isCurrent ? "📍 " : ""}${t.title.replace(/ \(.*\)$/, "")}` },
+        style: {
+          background: isCurrent ? `${theme.color.accent}2e` : theme.color.bg,
+          color: theme.color.text,
+          border: isCurrent
+            ? `2px solid ${theme.color.accent}`
+            : `1px dashed ${theme.color.textMuted}`,
+          borderRadius: theme.radius.xl,
+          fontFamily: theme.font.family,
+          fontSize: theme.font.size.sm,
+          padding: "8px 12px",
+          width: TEAM_W,
+        },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+      };
+    });
+    const teamEdges: Edge[] = team.flatMap((t) =>
+      t.calledBy.map((from) => {
+        // The first status that this one works in names the call; its color marks the line.
+        const status = project.statuses?.find((s) => s.by === t.id);
+        const stroke = status?.color ?? theme.color.textMuted;
+        return {
+          id: `${from}->${t.id}:calls`,
+          source: from,
+          target: t.id,
+          label: status?.title,
+          labelStyle: { fill: stroke, fontFamily: theme.font.family, fontSize: 10 },
+          labelBgStyle: { fill: theme.color.surface },
+          style: { stroke, strokeWidth: 1.5 },
+          markerEnd: { type: MarkerType.ArrowClosed, color: stroke, width: 18, height: 18 },
+        };
+      }),
+    );
+
     const edges: Edge[] = project.flow.map((e) => {
       // N112 — a custom-state trigger renders its title and color.
-      const state = project.states?.find((s) => s.id === e.on);
+      const state =
+        project.states?.find((s) => s.id === e.on) ?? project.statuses?.find((s) => s.id === e.on);
       // N150 — the edge self-defines: a handover edge shows its auto/gated badge
       // (green/accent); a plain status-change edge shows just its trigger.
       const ho = e.handover;
@@ -190,7 +236,7 @@ export function FlowMap({
     const maxAgentX = Math.max(0, ...project.agents.map((a) => positions[a]?.x ?? 0));
     const terminalNodes: Node[] = wiredTerminals.map((t, i) => ({
       id: t.id,
-      position: { x: maxAgentX + COL_W, y: i * ROW_H },
+      position: project.layout?.[t.id] ?? { x: maxAgentX + COL_W, y: i * ROW_H },
       data: { label: `◉ ${t.title}` },
       style: {
         background: theme.color.bg,
@@ -207,10 +253,14 @@ export function FlowMap({
       targetPosition: Position.Left,
     }));
 
-    return { nodes: [...agentNodes, ...terminalNodes], edges };
+    return {
+      nodes: [...agentNodes, ...teamNodes, ...terminalNodes],
+      edges: [...edges, ...teamEdges],
+    };
   }, [project, theme, highlightNodes, secondaryHighlightNodes]);
 
   const hasEdges = project.flow.length > 0;
+  const isTeam = (id: string): boolean => project.team?.some((t) => t.id === id) ?? false;
 
   return (
     <MapBox>
@@ -219,6 +269,7 @@ export function FlowMap({
           <span style={{ color: theme.color.textMuted }}>— status change</span>
           <span style={{ color: theme.color.green }}>● handover (auto)</span>
           <span style={{ color: theme.color.accent }}>● handover (gated)</span>
+          {project.team?.length ? <span>┄ called as a subagent</span> : null}
         </Legend>
       ) : null}
       <ReactFlow
@@ -228,7 +279,11 @@ export function FlowMap({
         minZoom={0.2}
         nodesConnectable={false}
         nodesDraggable
-        onNodeClick={readOnly ? undefined : (_, node) => navigate(`/agent/${node.id}`)}
+        onNodeClick={
+          readOnly
+            ? undefined
+            : (_, node) => navigate(`${isTeam(node.id) ? "/module" : "/agent"}/${node.id}`)
+        }
         colorMode="dark"
       >
         <Background gap={24} />

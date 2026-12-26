@@ -12,7 +12,7 @@ import {
   fetchProject,
   fetchProjects,
   saveDefinition,
-  setDefaultFlow,
+  switchToFlow,
   type ProjectDto,
   type ProjectSummaryDto,
 } from "./api.js";
@@ -275,15 +275,30 @@ export function ProjectPage() {
     }
   };
 
-  // N167 — make this custom flow the binding default (new tasks bind to it
-  // without needing entryAgents).
-  const makeDefault = async (): Promise<void> => {
+  // The flow this project works with. Every other one offers to be it.
+  const current = projects.find((p) => p.id === project.id)?.current === true;
+  const useHere = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        `Work with "${project.title}" in this project? Its commands and roles are installed, new tasks belong to it, and CLAUDE.md says so.`,
+      )
+    )
+      return;
     setTopError(null);
+    setBusy(true);
     try {
-      await setDefaultFlow(project.id);
-      window.alert(`"${project.title}" is now the default flow for new tasks.`);
+      const { kept } = await switchToFlow(project.id);
+      setProjects(await fetchProjects());
+      window.alert(
+        `This project now works with "${project.title}". Restart Claude Code here so that it sees the new commands.` +
+          (kept.length
+            ? ` Left, because they were changed here or other commands use them: ${kept.map((n) => `/${n}`).join(", ")}.`
+            : ""),
+      );
     } catch (err) {
       setTopError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -308,11 +323,11 @@ export function ProjectPage() {
         {projects.map((p) => (
           <MenuLink
             key={p.id}
-            to={p.id === "default" ? "/project" : `/project/${p.id}`}
+            to={`/project/${p.id}`}
             title={p.description}
             className={p.id === project.id ? "active" : undefined}
           >
-            ⛓ {p.title} {p.source === "builtin" ? "· shipped" : ""}
+            ⛓ {p.title} {p.current ? "· in use" : p.source === "builtin" ? "· shipped" : ""}
           </MenuLink>
         ))}
         <MenuLink to="/project/new">＋ New flow</MenuLink>
@@ -351,6 +366,7 @@ export function ProjectPage() {
           <SourceBadge $builtin={isBuiltin}>
             {isBuiltin ? (project.ejected ? "shipped · ejected" : "shipped") : "custom"}
           </SourceBadge>
+          {current ? <SourceBadge $builtin={true}>in use</SourceBadge> : null}
           {/* N121 — every flow is editable now (the default ejects on save). */}
           {!editing ? (
             <Button type="button" $variant="nav" onClick={startEdit}>
@@ -369,10 +385,15 @@ export function ProjectPage() {
               Uninstall
             </Button>
           ) : null}
-          {/* N167 — make this custom flow the binding default for new tasks. */}
-          {!isBuiltin && !editing ? (
-            <Button type="button" $variant="secondary" onClick={() => void makeDefault()}>
-              Set as default
+          {/* N167 — make this flow the one the project works with. */}
+          {!current && !editing ? (
+            <Button
+              type="button"
+              $variant="secondary"
+              disabled={busy}
+              onClick={() => void useHere()}
+            >
+              Use in this project
             </Button>
           ) : null}
           {/* Custom flows delete; an ejected default reverts to shipped. */}

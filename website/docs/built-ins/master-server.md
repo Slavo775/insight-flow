@@ -154,7 +154,10 @@ project's own `/hub/*` control routes are **never** proxied.
      `<chosenFolder>/<slug>`; the name field is the **new folder name**.
 3. **Name it** — validated (`A–Z a–z 0–9 space _ -`, ≤ 60 chars). In-place it is
    the registry label; in subfolder mode the folder is `<chosenFolder>/<slug>`.
-4. **Pick install options** (forwarded to `insight-flow init`):
+4. **Pick the flow** — **Delivery team** (default): `/task-leader` runs a team of
+   roles and you say yes to the merge. **Step by step**: you run each command
+   yourself. Both can be changed later on the project's flow page.
+5. **Pick install options** (forwarded to `insight-flow init`):
 
    | Option | Default | Effect |
    | --- | --- | --- |
@@ -168,7 +171,7 @@ project's own `/hub/*` control routes are **never** proxied.
    Choosing **Cursor** disables the Claude-shaped options (they're
    Claude-specific) with a note.
 
-5. **Choose how to ignore the footprint** — a **Git ignore** radio group that
+6. **Choose how to ignore the footprint** — a **Git ignore** radio group that
    appears **only when the folder you browsed to is itself a git repo root** (a
    `.git` exists directly in it); it's hidden otherwise. When the folder is a git
    repo, insight-flow's footprint is now **ignored by default** — there is no
@@ -213,7 +216,8 @@ Because the hub is a single origin, it's an installable **Progressive Web App**:
   requests notification permission once, holds the `/events` stream, and fires a
   **service-worker notification** (works while backgrounded / installed) on:
   - a task-status change into `implemented`, `approved`, `fix-needed`, `fixed`,
-    `merged`, `changes-requested`, `changes-implemented`, or `done`;
+    `merged`, `changes-requested`, `changes-implemented`, `needs-decision`,
+    `ready-to-merge`, `merge-blocked`, or `done`;
   - a Claude-status change — `active → done` ("Claude finished") or
     `→ permission` ("needs permission").
 

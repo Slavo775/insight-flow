@@ -112,6 +112,8 @@ export interface CreateProjectBody {
   activity: boolean;
   registerHub: boolean;
   editor: string;
+  /** "delivery": a Leader runs a team. "default": step-by-step commands. */
+  flow: "delivery" | "default";
   installFlows: string[];
   // N236 — init in the selected folder ("in-folder", default) or in a new
   // subfolder named by `name` ("subfolder").

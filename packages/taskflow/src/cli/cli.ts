@@ -60,6 +60,7 @@ import {
 } from "./commands/batch-ui.js";
 import { cmdInstallActivityHook } from "./commands/install-activity-hook.js";
 import { cmdInstallFlow } from "./commands/install-flow.js";
+import { cmdUseFlow } from "./commands/use-flow.js";
 import { cmdInstallLifecycleHooks } from "./commands/install-lifecycle-hooks.js";
 import { cmdMigrateHooks } from "./commands/migrate-hooks.js";
 import { cmdNotify } from "./commands/notify.js";
@@ -101,7 +102,8 @@ function printHelp(): void {
     insight-flow <command> [options]      Run a task command
 
   COMMANDS
-    init [--force] [--examples] [--editor claude|cursor|all]  Initialize insight-flow in current project (--force overwrites existing files; --examples adds commented config examples; --editor picks scaffolding targets, default auto-detect)
+    init [--flow delivery|default] [--force] [--examples] [--editor claude|cursor|all]  Initialize insight-flow in current project. A new project gets the Delivery flow (/task-leader runs a team); --flow default picks the step-by-step commands instead. (--force overwrites existing files; --examples adds commented config examples; --editor picks scaffolding targets, default auto-detect)
+    use-flow <flow-id> [--force] [--no-hooks]  Switch this project to a flow: install it, bind new tasks to it, update CLAUDE.md. 'use-flow delivery' is the Leader and the team, 'use-flow default' the step-by-step commands. Run it again after an update of insight-flow
     ui [--port 6006]                      Launch dashboard server
     master [--port 6100]                  Launch the multi-project overview server (folded in; formerly insight-flow-master)
     mcp                                   Run the composer MCP server over stdio (list/create/edit/install/uninstall/delete modules·agents·flows). Register in .mcp.json as { "command": "insight-flow", "args": ["mcp"] }
@@ -230,6 +232,7 @@ async function run(): Promise<void> {
       yes: yesFlag,
       editor,
       registerHub,
+      flow: typeof opts.flow === "string" ? opts.flow : undefined,
     });
   } else if (command === "master") {
     const port = opts.port ? parseInt(opts.port as string, 10) : undefined;
@@ -265,6 +268,8 @@ async function run(): Promise<void> {
     cmdInstallLifecycleHooks(opts);
   } else if (command === "install-flow") {
     cmdInstallFlow(opts);
+  } else if (command === "use-flow") {
+    cmdUseFlow(opts);
   } else if (command === "migrate-hooks") {
     cmdMigrateHooks(opts);
   } else if (command === "notify") {

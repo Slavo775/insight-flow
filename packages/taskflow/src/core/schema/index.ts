@@ -587,11 +587,14 @@ export const ProjectStateSchema = z.object({
 // flow declares the canonical enum (TASK_STATUSES) verbatim, so its behavior is
 // byte-identical — this is data only; the engine still uses canonical literals
 // until N131. An empty `statuses` set falls back to the canonical universe.
+// `by` says who works on a task while it is there: an agent of the flow, or one of the
+// subagents that its agents call. The flow map draws it, and the task page shows it.
 export const FlowStatusSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   color: z.string().optional(),
   terminal: z.boolean().optional(),
+  by: z.string().min(1).optional(),
 });
 
 export const ProjectSchema = z

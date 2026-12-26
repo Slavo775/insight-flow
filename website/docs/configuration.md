@@ -174,7 +174,7 @@ Governs which flow a new task is bound to (N116). Flow ids are project ids:
 
 | Key | Type | Default | Controls |
 |-----|------|---------|----------|
-| `flows.defaultFlow` | `string` | `"default"` | Flow a task gets when no type mapping matches. |
+| `flows.defaultFlow` | `string` | `"default"` | Flow a task gets when no type mapping matches. `init` writes `"delivery"` into a new project. |
 | `flows.byType` | `Record<string, string>` | `{}` | Maps task type → flow id (e.g. `{ "fix": "custom:hotfix" }`). |
 
 At create time the binding resolves `byType[<task type>]` → `defaultFlow`. An

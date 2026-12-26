@@ -45,7 +45,7 @@ function runInit(cwd, ...args) {
 test("init --editor claude is byte-identical to the pre-refactor baseline", () => {
   const dir = makeTempDir();
   try {
-    runInit(dir, "--editor", "claude");
+    runInit(dir, "--editor", "claude", "--flow", "default");
 
     for (const file of readdirSync(resolve(BASELINE, "commands"))) {
       const expected = readFileSync(resolve(BASELINE, "commands", file), "utf-8");
@@ -97,7 +97,7 @@ test("init --editor cursor writes SKILL.md files + AGENTS.md and no .claude", ()
 test("init --editor all writes both the claude and cursor trees", () => {
   const dir = makeTempDir();
   try {
-    runInit(dir, "--editor", "all");
+    runInit(dir, "--editor", "all", "--flow", "default");
 
     assert.equal(readdirSync(resolve(dir, ".claude/commands")).length, SKILL_NAMES.length);
     assert.equal(readdirSync(resolve(dir, ".cursor/skills")).length, SKILL_NAMES.length);

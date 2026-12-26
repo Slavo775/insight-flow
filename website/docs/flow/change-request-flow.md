@@ -1,7 +1,7 @@
 ---
 title: Change-request flow
 sidebar_label: Change-request flow
-sidebar_position: 4
+sidebar_position: 5
 ---
 
 # Change-request flow

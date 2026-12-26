@@ -21,7 +21,13 @@ import {
 import { installNotifyHook } from "../notify-hook.js";
 import { applyEnforcement } from "../../cli/commands/prompt-build.js";
 import { installFlow } from "../../cli/commands/install-flow.js";
-import { isBuiltinProjectId } from "../project.js";
+import {
+  DEFAULT_PROJECT,
+  DELIVERY_PROJECT,
+  isBuiltinProjectId,
+  NEW_PROJECT_FLOW,
+} from "../project.js";
+import { ForeignFilesError, ignoreInGit, switchFlow } from "../switch-flow.js";
 import { buildSkillList, selectProviders, type ProviderContext } from "./providers/index.js";
 
 async function promptUser(question: string, defaultYes: boolean): Promise<boolean> {
@@ -66,6 +72,10 @@ export async function initProject(
     // existing default/prompt behavior applies.
     lifecycle?: boolean;
     activity?: boolean;
+    // The flow the project works with: "delivery" (what a new project gets) or
+    // "default" (the step-by-step lifecycle). Given for a project that exists, it
+    // switches that project. Left out, an existing project keeps its flow.
+    flow?: string;
     // Built-in flows to install in addition to the default scaffold (e.g.
     // "composer-authoring"), via the shared installFlow engine.
     installFlows?: string[];
@@ -82,6 +92,12 @@ export async function initProject(
   // provider selection — incl. config.editor precedence — happens after load).
   if (options.editor && !["claude", "cursor", "all"].includes(options.editor)) {
     console.error(`Unknown --editor "${options.editor}". Use claude | cursor | all.`);
+    return { flowErrors, conflicts };
+  }
+  if (options.flow && ![DEFAULT_PROJECT.id, DELIVERY_PROJECT.id].includes(options.flow)) {
+    console.error(
+      `Unknown --flow "${options.flow}". Use ${DELIVERY_PROJECT.id} | ${DEFAULT_PROJECT.id}.`,
+    );
     return { flowErrors, conflicts };
   }
   const configPath = resolve(cwd, "taskflow.config.json");
@@ -117,6 +133,11 @@ export async function initProject(
     if (options.editor) {
       config.editor = options.editor as "claude" | "cursor" | "all";
     }
+    // The team of the Delivery flow lives in `.claude/`, so a project for Cursor alone
+    // starts step by step unless somebody asks for the team.
+    const withClaude = selectProviders(cwd, options.editor).some((p) => p.id === "claude");
+    const flow = options.flow ?? (withClaude ? NEW_PROJECT_FLOW : DEFAULT_PROJECT.id);
+    config.flows = { defaultFlow: flow, byType: {} };
     const body = options.examples
       ? buildConfigWithExamples(config)
       : JSON.stringify(config, null, 2) + "\n";
@@ -127,6 +148,11 @@ export async function initProject(
         : "Created taskflow.config.json",
     );
   }
+
+  // A project whose config names no flow was made before there was a choice: it works
+  // step by step, and stays that way until somebody switches it.
+  const flowId = options.flow ?? config.flows?.defaultFlow ?? DEFAULT_PROJECT.id;
+  const team = flowId === DELIVERY_PROJECT.id;
 
   // Resolve which editor providers to scaffold. Precedence (N78):
   // --editor flag → config.editor → auto-detect (.claude/.cursor) → claude.
@@ -184,7 +210,8 @@ export async function initProject(
   //    and AGENT_ENFORCEMENT.md. These use the `.claude/roles` @-include
   //    mechanism, so they only apply when the claude provider is selected —
   //    cursor embeds the role body directly in each SKILL.md and needs none of it.
-  if (claudeSelected) {
+  //    They belong to the step-by-step flow; the Delivery flow brings its own rules.
+  if (claudeSelected && !team) {
     // 4a. Copy role templates (per file, so we can report created vs skipped).
     const rolesDir = resolve(cwd, config.rolesDir);
     const templateRolesDir = resolvePackageAsset("templates/roles");
@@ -248,11 +275,14 @@ export async function initProject(
   // 5. Render skills + context for every selected editor (the provider seam).
   //    claude → .claude/commands/*.md + CLAUDE.md;
   //    cursor → .cursor/skills/<name>/SKILL.md + AGENTS.md.
-  for (const provider of providers) {
-    provider.writeSkills(providerCtx);
-  }
-  for (const provider of providers) {
-    provider.writeContext(providerCtx);
+  //    A project with the Delivery flow gets both from switchFlow, further down.
+  if (!team) {
+    for (const provider of providers) {
+      provider.writeSkills(providerCtx);
+    }
+    for (const provider of providers) {
+      provider.writeContext(providerCtx);
+    }
   }
   // N77: editors with their own hook layer install it here (cursor → .cursor/hooks.json).
   // Claude's hooks are installed by the dedicated installers in the block below.
@@ -264,6 +294,7 @@ export async function initProject(
   //    Hooks are Claude-specific; porting the live-dashboard event streaming to
   //    Cursor is a deferred Phase-2 task (see N75 ANALYSIS.md), so this whole
   //    block only runs when the claude provider is selected.
+  let hooks = false;
   if (claudeSelected) {
     const useDefaults = options.yes || !process.stdout.isTTY;
     const lifecycleAlreadyInstalled = configExisted && lifecycleHooksRegistered(cwd);
@@ -337,8 +368,9 @@ export async function initProject(
       if (config.activityEngine) config.activityEngine.enabled = false;
     }
 
-    // Install lifecycle hooks
-    if (installLifecycle) {
+    // Install lifecycle hooks. The Delivery flow brings the same ones itself.
+    hooks = installLifecycle || lifecycleAlreadyInstalled;
+    if (installLifecycle && !team) {
       generateLifecycleHooks(cwd);
     }
 
@@ -353,6 +385,32 @@ export async function initProject(
     // 6b. Generate Claude Code Stop hook for automatic OS notifications
     if (config.notifications?.cli !== false) {
       generateNotifyHook(cwd);
+    }
+  }
+
+  // 6b. The project's flow: the Delivery flow brings its commands, roles and rules and says
+  // so in CLAUDE.md. For the step-by-step flow all that is done above, unless the project
+  // comes from another one.
+  if (team || (options.flow && configExisted)) {
+    try {
+      const result = switchFlow(flowId, cwd, {
+        hooks,
+        force,
+        config,
+        editor: editorChoice,
+        say: console.log,
+      });
+      const written = result.reports.filter((r) => ["created", "updated"].includes(r.action));
+      console.log(`Flow "${flowId}": wrote ${written.length} file(s) under .claude/.`);
+      if (result.kept.length) {
+        const names = result.kept.map((n) => `/${n}`).join(", ");
+        console.log(`Left, because they were changed here or other commands use them: ${names}`);
+      }
+    } catch (err) {
+      const msg = (err as Error).message;
+      console.error(msg);
+      if (err instanceof ForeignFilesError) conflicts.push(...err.files);
+      else flowErrors.push({ id: flowId, error: msg });
     }
   }
 
@@ -380,17 +438,8 @@ export async function initProject(
   }
 
   // 7. Add .taskflow-activity.jsonl to .gitignore
-  const gitignorePath = resolve(cwd, ".gitignore");
-  const activityLogEntry = ".taskflow-activity.jsonl";
-  if (existsSync(gitignorePath)) {
-    const gitignore = readFileSync(gitignorePath, "utf-8");
-    if (!gitignore.includes(activityLogEntry)) {
-      writeFileSync(gitignorePath, gitignore.trimEnd() + "\n" + activityLogEntry + "\n");
-      console.log("Added " + activityLogEntry + " to .gitignore");
-    }
-  } else {
-    writeFileSync(gitignorePath, activityLogEntry + "\n");
-    console.log("Created .gitignore with " + activityLogEntry);
+  for (const entry of ignoreInGit(cwd, [".taskflow-activity.jsonl"])) {
+    console.log("Added " + entry + " to .gitignore");
   }
 
   // 8. N213 — offer to register this project with the master hub, so it shows in
@@ -424,7 +473,9 @@ export async function initProject(
   }
 
   console.log(
-    "\ninsight-flow initialized! Run 'insight-flow create --title \"My task\" --type feat' to create your first task.",
+    team
+      ? "\ninsight-flow initialized! Start Claude Code here and type /task-leader with what you need."
+      : "\ninsight-flow initialized! Run 'insight-flow create --title \"My task\" --type feat' to create your first task.",
   );
   console.log("Run 'insight-flow' to launch the dashboard.\n");
 

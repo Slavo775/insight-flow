@@ -1,0 +1,166 @@
+{
+  "id": "delivery",
+  "title": "Delivery team",
+  "description": "A Leader takes a task from the first word to ready to merge and runs a small team that can't do each other's job: Designer, Developer, Tester, Reviewer and Documenter are its subagents. The Release master merges after a fresh check and the owner's yes. The Designer and the Reviewer can also be called directly. The task lives in Tasks when it is there, otherwise in insight-flow's tracker.",
+  "agents": [
+    "leader",
+    "release-master",
+    "designer",
+    "reviewer"
+  ],
+  "flow": [
+    {
+      "from": "leader",
+      "to": "release-master",
+      "on": "ready-to-merge"
+    },
+    {
+      "from": "release-master",
+      "to": "leader",
+      "on": "merge-blocked"
+    },
+    {
+      "from": "designer",
+      "to": "leader",
+      "on": "in-testing"
+    },
+    {
+      "from": "release-master",
+      "to": "done"
+    },
+    {
+      "from": "leader",
+      "to": "cancelled"
+    }
+  ],
+  "install": [
+    "activity",
+    "delivery/rules"
+  ],
+  "statuses": [
+    {
+      "id": "ready",
+      "title": "ready",
+      "color": "#94a3b8",
+      "by": "leader"
+    },
+    {
+      "id": "in-design",
+      "title": "in design",
+      "color": "#ec4899",
+      "by": "delivery/designer"
+    },
+    {
+      "id": "in-development",
+      "title": "in development",
+      "color": "#f59e0b",
+      "by": "delivery/developer"
+    },
+    {
+      "id": "in-testing",
+      "title": "in testing",
+      "color": "#06b6d4",
+      "by": "delivery/tester"
+    },
+    {
+      "id": "in-review",
+      "title": "in review",
+      "color": "#a855f7",
+      "by": "delivery/reviewer"
+    },
+    {
+      "id": "changes-requested",
+      "title": "changes requested",
+      "color": "#ef4444",
+      "by": "leader"
+    },
+    {
+      "id": "in-docs",
+      "title": "in docs",
+      "color": "#3b82f6",
+      "by": "delivery/documenter"
+    },
+    {
+      "id": "needs-decision",
+      "title": "needs decision",
+      "color": "#f97316",
+      "by": "leader"
+    },
+    {
+      "id": "ready-to-merge",
+      "title": "ready to merge",
+      "color": "#22c55e",
+      "by": "release-master"
+    },
+    {
+      "id": "merge-blocked",
+      "title": "merge blocked",
+      "color": "#dc2626",
+      "by": "leader"
+    },
+    {
+      "id": "done",
+      "title": "done",
+      "color": "#10b981",
+      "terminal": true
+    },
+    {
+      "id": "cancelled",
+      "title": "cancelled",
+      "color": "#64748b",
+      "terminal": true
+    }
+  ],
+  "entryAgents": [
+    "leader",
+    "release-master",
+    "designer",
+    "reviewer"
+  ],
+  "layout": {
+    "leader": {
+      "x": 0,
+      "y": 0
+    },
+    "release-master": {
+      "x": 780,
+      "y": -60
+    },
+    "done": {
+      "x": 1100,
+      "y": -60
+    },
+    "cancelled": {
+      "x": 1100,
+      "y": 40
+    },
+    "delivery/designer": {
+      "x": 400,
+      "y": 90
+    },
+    "delivery/developer": {
+      "x": 400,
+      "y": 160
+    },
+    "delivery/tester": {
+      "x": 400,
+      "y": 230
+    },
+    "delivery/reviewer": {
+      "x": 400,
+      "y": 300
+    },
+    "delivery/documenter": {
+      "x": 400,
+      "y": 370
+    },
+    "designer": {
+      "x": 0,
+      "y": 250
+    },
+    "reviewer": {
+      "x": 0,
+      "y": 330
+    }
+  }
+}

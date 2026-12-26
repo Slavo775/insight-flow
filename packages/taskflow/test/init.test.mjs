@@ -57,6 +57,7 @@ test("init writes a technology-agnostic config (no stack / gitTool / prStrategy 
       "activityEngine",
       "notifications",
       "agents",
+      "flows",
     ]);
     for (const key of Object.keys(config)) {
       assert.ok(
@@ -220,8 +221,8 @@ test("N222: init installs the composer-authoring flow when requested", async () 
     );
     const mcp = JSON.parse(readFileSync(resolve(dir, ".mcp.json"), "utf-8"));
     assert.ok(mcp.mcpServers && mcp.mcpServers.composer, "composer MCP server registered");
-    // The default flow's commands are still there.
-    assert.ok(existsSync(resolve(cmds, "taskmaster.md")), "default commands still present");
+    // The project's own flow is still there.
+    assert.ok(existsSync(resolve(cmds, "task-leader.md")), "the flow's commands still present");
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -299,7 +300,11 @@ test("in-place init reports (does not overwrite) a same-named command with diffe
     mkdirSync(resolve(dir, ".claude/commands"), { recursive: true });
     writeFileSync(resolve(dir, ".claude/commands/task-implement.md"), "MY OWN task-implement");
 
-    const result = await initProject(dir, false, { yes: true, registerHub: false });
+    const result = await initProject(dir, false, {
+      yes: true,
+      registerHub: false,
+      flow: "default",
+    });
 
     assert.equal(
       readFileSync(resolve(dir, ".claude/commands/task-implement.md"), "utf-8"),

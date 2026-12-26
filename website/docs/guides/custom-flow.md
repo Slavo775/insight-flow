@@ -77,6 +77,10 @@ needed), use the command — it writes `flows.defaultFlow` for you, preserving
 insight-flow set-default-flow --flow custom:hotfix
 ```
 
+`insight-flow use-flow custom:hotfix` does the same and installs the flow too: its
+commands, subagents and skills, and their list in `CLAUDE.md`. In the dashboard it is
+the button **Use in this project** on the flow's page.
+
 ## 3. Verify
 
 Create a task of the bound type and confirm it picks up the flow:
