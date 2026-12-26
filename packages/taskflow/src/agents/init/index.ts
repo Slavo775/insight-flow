@@ -1,25 +1,16 @@
-import {
-  mkdirSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  copyFileSync,
-  readdirSync,
-} from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { TaskflowConfig } from "../../core/types.js";
 import { findHubProjectByPath, upsertHubProject, assignHubPort } from "../../core/global-config.js";
-import { resolvePackageAsset, resolveFlowRoot } from "../../core/paths.js";
-import { applyAgentExtensions } from "../agents.js";
+import { resolveFlowRoot } from "../../core/paths.js";
 import {
   installActivityHook,
   installEnrichmentHooks,
   installLifecycleHooks,
 } from "../activity-hook.js";
 import { installNotifyHook } from "../notify-hook.js";
-import { applyEnforcement } from "../../cli/commands/prompt-build.js";
 import { installFlow } from "../../cli/commands/install-flow.js";
 import {
   DEFAULT_PROJECT,
@@ -29,6 +20,7 @@ import {
 } from "../project.js";
 import { ForeignFilesError, ignoreInGit, switchFlow } from "../switch-flow.js";
 import { buildSkillList, selectProviders, type ProviderContext } from "./providers/index.js";
+import { writeRoles } from "./roles.js";
 
 async function promptUser(question: string, defaultYes: boolean): Promise<boolean> {
   if (!process.stdout.isTTY) return defaultYes;
@@ -149,11 +141,6 @@ export async function initProject(
     );
   }
 
-  // A project whose config names no flow was made before there was a choice: it works
-  // step by step, and stays that way until somebody switches it.
-  const flowId = options.flow ?? config.flows?.defaultFlow ?? DEFAULT_PROJECT.id;
-  const team = flowId === DELIVERY_PROJECT.id;
-
   // Resolve which editor providers to scaffold. Precedence (N78):
   // --editor flag → config.editor → auto-detect (.claude/.cursor) → claude.
   const editorChoice = options.editor ?? config.editor;
@@ -166,6 +153,11 @@ export async function initProject(
   }
   const claudeSelected = providers.some((p) => p.id === "claude");
   console.log(`insight-flow init — editors: ${providers.map((p) => p.id).join(", ")}`);
+
+  // A project whose config names no flow was made before there was a choice: it works
+  // step by step, and stays that way until somebody switches it.
+  const flowId = options.flow ?? config.flows?.defaultFlow ?? DEFAULT_PROJECT.id;
+  const team = flowId === DELIVERY_PROJECT.id;
 
   // 2. Create the tasks dir + master.json. New projects are born on the
   //    consolidated insightFlow/ layout (N101); a project that already has a
@@ -211,66 +203,7 @@ export async function initProject(
   //    mechanism, so they only apply when the claude provider is selected —
   //    cursor embeds the role body directly in each SKILL.md and needs none of it.
   //    They belong to the step-by-step flow; the Delivery flow brings its own rules.
-  if (claudeSelected && !team) {
-    // 4a. Copy role templates (per file, so we can report created vs skipped).
-    const rolesDir = resolve(cwd, config.rolesDir);
-    const templateRolesDir = resolvePackageAsset("templates/roles");
-
-    if (existsSync(templateRolesDir)) {
-      if (!existsSync(rolesDir)) {
-        mkdirSync(rolesDir, { recursive: true });
-      }
-      const entries = readdirSync(templateRolesDir).filter((f) => f.endsWith(".md"));
-      let created = 0;
-      let skipped = 0;
-      for (const file of entries) {
-        const dest = resolve(rolesDir, file);
-        if (!force && existsSync(dest)) {
-          skipped++;
-        } else {
-          copyFileSync(resolve(templateRolesDir, file), dest);
-          created++;
-        }
-      }
-      if (created > 0) {
-        console.log(
-          `Copied ${created} role template${created === 1 ? "" : "s"} to ${config.rolesDir}/`,
-        );
-      }
-      if (skipped > 0) {
-        console.log(
-          `Skipped ${skipped} existing role file${skipped === 1 ? "" : "s"} in ${config.rolesDir}/`,
-        );
-      }
-    }
-
-    // 4b. Apply agent extensions to the built-in role files.
-    // `agents.extend` is deprecated (removed in a future release) but still
-    // honored for existing configs — warn once so users migrate off it.
-    if (agentsConfig?.extend) {
-      console.warn(
-        "warning: `agents.extend` is deprecated and will be removed in a future release. " +
-          "It still works for now; avoid it for new projects.",
-      );
-      applyAgentExtensions(resolve(cwd, config.rolesDir), agentsConfig.extend);
-    }
-
-    // 4c. Strip WHEN TO NOTIFY block when cli notifications are disabled.
-    if (config.notifications?.cli === false) {
-      stripWhenToNotify(resolve(cwd, config.rolesDir));
-    }
-
-    // 4d. Strip PHASE MARKERS block when phaseMarkers is disabled.
-    if (config.activityEngine?.phaseMarkers === false) {
-      stripPhaseMarkers(resolve(cwd, config.rolesDir));
-    }
-
-    // 4e. Write/update AGENT_ENFORCEMENT.md and patch role file @-references.
-    const enforcementResult = applyEnforcement(config, cwd);
-    console.log(
-      enforcementResult.created ? "Created AGENT_ENFORCEMENT.md" : "Updated AGENT_ENFORCEMENT.md",
-    );
-  }
+  if (claudeSelected && !team) writeRoles(cwd, config, { force, say: console.log });
 
   // 5. Render skills + context for every selected editor (the provider seam).
   //    claude → .claude/commands/*.md + CLAUDE.md;
@@ -527,42 +460,6 @@ function generateNotifyHook(cwd: string): void {
     console.log("  → restart your Claude Code session for the hook to take effect");
   } else {
     console.log("Notify hook already registered, skipping.");
-  }
-}
-
-// Blanks AGENT_NOTIFY.md in the consumer's .claude/roles/ when cli notifications
-// are disabled, so the referenced file resolves to an empty string.
-function stripWhenToNotify(rolesDir: string): void {
-  if (!existsSync(rolesDir)) return;
-  const notifyPath = resolve(rolesDir, "AGENT_NOTIFY.md");
-  if (existsSync(notifyPath)) {
-    writeFileSync(notifyPath, "");
-  }
-}
-
-// N94: the phase-marker contract is inlined into each generated role file (the
-// `actions` module) instead of living in AGENT_EVENTS.md. The opt-out strips
-// the marked block from every role file in rolesDir. Legacy projects that
-// still have AGENT_EVENTS.md get it blanked as before.
-const PM_START = "<!-- taskflow:phase-markers:start -->";
-const PM_END = "<!-- taskflow:phase-markers:end -->";
-
-function stripPhaseMarkers(rolesDir: string): void {
-  if (!existsSync(rolesDir)) return;
-  for (const file of readdirSync(rolesDir).filter((f) => f.endsWith(".md"))) {
-    const path = resolve(rolesDir, file);
-    const content = readFileSync(path, "utf-8");
-    const start = content.indexOf(PM_START);
-    const end = content.indexOf(PM_END);
-    if (start === -1 || end === -1 || end < start) continue;
-    const before = content.slice(0, start).replace(/\n+$/, "\n");
-    const after = content.slice(end + PM_END.length).replace(/^\n+/, "");
-    writeFileSync(path, (before + after).replace(/\n+$/, "") + "\n");
-  }
-  // Legacy consumers (pre-N94) keep an AGENT_EVENTS.md include target.
-  const agentEventsPath = resolve(rolesDir, "AGENT_EVENTS.md");
-  if (existsSync(agentEventsPath)) {
-    writeFileSync(agentEventsPath, "");
   }
 }
 

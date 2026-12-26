@@ -117,6 +117,15 @@ test("an existing project keeps its flow until somebody switches it, and can go 
     .replace("ROLE: insight-flow", "ROLE: Taskflow")
     .replaceAll("insight-flow", "taskflow");
   writeFileSync(join(p.dir, ".claude/commands/task-request-changes.md"), before);
+  // A command that only names its role file is insight-flow's as well, wherever the file is.
+  writeFileSync(
+    join(p.dir, ".claude/commands/task-review.md"),
+    "@docs/roles/TASK_REVIEWER_ROLE.md\n\n$ARGUMENTS\n",
+  );
+  writeFileSync(
+    join(p.dir, ".claude/commands/taskmaster.md"),
+    "@TASKMASTER_ROLE.md\n\nINPUT: $ARGUMENTS\n",
+  );
   const done = JSON.parse(p.cli("use-flow", "delivery"));
   assert.deepEqual(done.kept, ["task-git", "task-incident"], "changed, and used by another one");
   assert.equal(done.removed.length, 8);
@@ -143,6 +152,19 @@ test("an existing project keeps its flow until somebody switches it, and can go 
     "nothing of the other flow is left behind",
   );
   assert.match(p.read(".claude/settings.json"), /lifecycle-session-start\.sh/);
+});
+
+test("a project that started with the team can go step by step", (t) => {
+  const p = project(t);
+  p.cli("init");
+  assert.deepEqual(p.list(".claude/roles"), []);
+  p.cli("use-flow", "default");
+  const fresh = project(t);
+  fresh.cli("init", "--flow", "default");
+  for (const dir of [".claude/commands", ".claude/roles"]) {
+    assert.deepEqual(p.list(dir), fresh.list(dir), "the same files as in a new project");
+  }
+  assert.ok(p.list(".claude/roles").includes("TASK_IMPLEMENTER_ROLE.md"));
 });
 
 test("somebody else's file is never replaced without being asked", (t) => {

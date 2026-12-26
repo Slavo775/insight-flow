@@ -29,7 +29,7 @@ driven by the [`/task-git`](../agents/task-git.md) agent.
 |---------|---------|
 | `advance` | Advance a task along its flow via an agent's transition. Flags: `--id`, `--agent`. |
 | `set-flow` | Reassign a task to a different flow. Flags: `--id`, `--flow`. |
-| `set-default-flow` | Make a flow the default for new tasks. Installs nothing; [`use-flow`](./setup-and-dashboard.md) does both. Flag: `--flow`. |
+| `set-default-flow` | Make a flow the default for new tasks. Flag: `--flow`. |
 
 ## Example
 

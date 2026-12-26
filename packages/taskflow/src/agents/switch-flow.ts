@@ -7,12 +7,14 @@ import { dirname, join, resolve } from "node:path";
 import { resolveConfig, setDefaultFlow } from "../core/config.js";
 import { deriveCommandName } from "../core/schema/index.js";
 import type { TaskflowConfig } from "../core/types.js";
+import { AGENT_ROLE_FILE_MAP } from "./agents.js";
 import type { EmitReport } from "./emit.js";
 import { foreignFiles, installedBuckets } from "./emit.js";
 import { executeInstall, executeUninstall, flowArtifacts, targetBucketId } from "./flow-install.js";
 import { DEFAULT_PROJECT, DELIVERY_PROJECT } from "./project.js";
 import { renderCursorSkill } from "./init/providers/cursor.js";
 import { buildSkillList, selectProviders, type SkillDef } from "./init/providers/index.js";
+import { writeRoles } from "./init/roles.js";
 import { mergedComposedAgents, mergedProjects } from "./user-registry.js";
 
 /** The slash commands of a flow, as an editor's skills. */
@@ -34,10 +36,10 @@ export function flowSkills(flowId: string, projectDir?: string): SkillDef[] {
 }
 
 /**
- * What older versions wrote as the commands of the step-by-step flow: the start of the
- * SHA-256 of each text, without the header that Cursor's files have. A project that was set
- * up by one of them was not changed by anybody. When you change a text in
- * `providers/skills.ts`, add its old one here.
+ * What every version until now wrote as the commands of the step-by-step flow: the start of
+ * the SHA-256 of each text, without the header that Cursor's files have. A project that was
+ * set up by one of them was not changed by anybody. Whoever changes a text in
+ * `providers/skills.ts` checks that the one before is here.
  */
 const SHIPPED_BEFORE = new Set([
   "8731a3ada60921e1",
@@ -58,11 +60,43 @@ const SHIPPED_BEFORE = new Set([
   "97e2d74c259d8764",
   "cfbeecb06d6eb128",
   "548d1c31154e1969",
+  // Version 2.12.
+  "254d0c17e7f92689",
+  "23eaff4c12ae5dec",
+  "9c00831ea26e41b5",
+  "2460414be814ac7d",
+  "850d73723dc1ac28",
+  "bc6cdac210d36a77",
+  "e397b0feb9e985a9",
+  "895d61055215f19a",
+  "daadb2cae28085c9",
+  "2488974ee7c0493e",
   // For Cursor, where they differ from the ones above.
   "00c379186ea8d21b",
   "d5ae8a421f502380",
   "984b120ad6f1fea3",
+  "62a8e09fc636cfd0",
+  "a478cda72cde4223",
+  "51e87add37f2341d",
+  "2e98efad8c80f525",
+  "a21cb9e1320e36d1",
+  "a255dd47f79555bd",
+  "31fe4be8d6f0d5f2",
+  "4ada79d48de06013",
+  "3f7cf2589a75abd4",
+  "0b08bfcf7c7b45e9",
 ]);
+
+/** A command that is nothing but a pointer to the role file that insight-flow has for it. */
+function onlyNamesItsRole(name: string, body: string): boolean {
+  const [include, ...rest] = body.trim().split(/\n+/);
+  const file = AGENT_ROLE_FILE_MAP[name];
+  return (
+    Boolean(file) &&
+    new RegExp(`^@(\\S*/)?${file}$`).test(include) &&
+    rest.every((line) => /^(INPUT: )?\$ARGUMENTS$/.test(line))
+  );
+}
 
 /** Where an editor keeps a command, and what insight-flow writes there. */
 const PLACES = [
@@ -95,7 +129,8 @@ export function removeCommands(
       if (!text) continue;
       const body = text.replace(/^---\n[^]*?\n---\n\n/, "");
       const id = createHash("sha256").update(body).digest("hex").slice(0, 16);
-      const shipped = text === place.text(skill) || SHIPPED_BEFORE.has(id);
+      const shipped =
+        text === place.text(skill) || SHIPPED_BEFORE.has(id) || onlyNamesItsRole(skill.name, body);
       const called = new RegExp(`/${skill.name}(?![\\w-])`).test(others);
       if (shipped && !called) {
         rmSync(path);
@@ -166,8 +201,7 @@ export function switchFlow(
   }
   const foreign = opts.force ? [] : foreignFiles(root, flowArtifacts(flow));
   if (foreign.length) throw new ForeignFilesError(flowId, foreign);
-  const reports = executeInstall({ kind: "flow", id: flowId }, root, {
-    hooks: opts.hooks,
+  const reports = executeInstall({ kind: "flow", id: flowId, hooks: opts.hooks }, root, {
     force: opts.force ?? false,
   });
   // A project has one way of working: the team, or commands that a person runs one by one.
@@ -196,7 +230,13 @@ export function switchFlow(
     say: opts.say ?? ((): void => {}),
     flow,
   };
-  for (const provider of selectProviders(root, opts.editor ?? config.editor)) {
+  const providers = selectProviders(root, opts.editor ?? config.editor);
+  // The step-by-step commands of Claude Code go with role files. A project that started
+  // with the team does not have them yet.
+  if (flowId === DEFAULT_PROJECT.id && providers.some((p) => p.id === "claude")) {
+    writeRoles(root, config);
+  }
+  for (const provider of providers) {
     provider.writeSkills(ctx);
     provider.writeContext(ctx);
   }

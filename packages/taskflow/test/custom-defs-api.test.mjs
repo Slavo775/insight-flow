@@ -295,24 +295,17 @@ test("/api/agents exposes an agent's subagents", async () => {
 // N108 — flows list + per-id project lookup.
 test("projects list and ?id= lookup", async () => {
   await withServer(async () => {
-    let list = await (await api("/api/projects", "GET")).json();
-    // The built-in flows: the Delivery team, the step-by-step `default`, composer authoring.
+    const { projects } = await (await api("/api/projects", "GET")).json();
+    // The Delivery team, the flow of new projects, has a test of its own below.
+    assert.ok(projects.find((p) => p.id === "delivery" && p.source === "builtin"));
+    let list = { projects: projects.filter((p) => p.id !== "delivery") };
+    // N194 — two built-in flows now ship: `default` + `composer-authoring`.
     const builtinIds = list.projects
       .filter((p) => p.source === "builtin")
       .map((p) => p.id)
       .sort();
-    assert.deepEqual(builtinIds, ["composer-authoring", "default", "delivery"]);
+    assert.deepEqual(builtinIds, ["composer-authoring", "default"]);
     assert.ok(list.projects.find((p) => p.id === "default" && p.source === "builtin"));
-
-    // The page of a flow gets the roles that its agents call.
-    const delivery = await (await api("/api/project?id=delivery", "GET")).json();
-    assert.deepEqual(
-      delivery.team.map((x) => [x.id, x.calledBy]).sort(),
-      ["designer", "developer", "documenter", "reviewer", "tester"].map((r) => [
-        `delivery/${r}`,
-        ["leader"],
-      ]),
-    );
 
     const def = await (await api("/api/project", "GET")).json();
     const dup = {
@@ -342,6 +335,19 @@ test("projects list and ?id= lookup", async () => {
     // default project lookup unchanged for N96/N104 consumers
     const defAgain = await (await api("/api/project", "GET")).json();
     assert.equal(defAgain.id, "default");
+  });
+});
+
+test("the page of a flow gets the roles that its agents call", async () => {
+  await withServer(async () => {
+    const delivery = await (await api("/api/project?id=delivery", "GET")).json();
+    assert.deepEqual(
+      delivery.team.map((x) => [x.id, x.calledBy]).sort(),
+      ["designer", "developer", "documenter", "reviewer", "tester"].map((r) => [
+        `delivery/${r}`,
+        ["leader"],
+      ]),
+    );
   });
 });
 

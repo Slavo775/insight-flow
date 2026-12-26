@@ -12,12 +12,9 @@ import type { EmitReport } from "../../agents/emit.js";
 export function installFlow(
   id: string,
   root: string,
-  opts: { force?: boolean; hooks?: boolean } = {},
+  opts: { force?: boolean } = {},
 ): EmitReport[] {
-  return executeInstall({ kind: "flow", id }, root, {
-    force: opts.force ?? false,
-    hooks: opts.hooks,
-  });
+  return executeInstall({ kind: "flow", id }, root, { force: opts.force ?? false });
 }
 
 /**

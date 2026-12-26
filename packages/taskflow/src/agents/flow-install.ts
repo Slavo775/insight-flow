@@ -192,6 +192,8 @@ export type TargetKind = "flow" | "agent" | "module";
 export interface InstallTarget {
   kind: TargetKind;
   id: string;
+  /** `false` leaves the target's hooks out, for a project that said no to them. */
+  hooks?: boolean;
 }
 
 /** Manifest bucket id for an install target (`flow:` / `agent:` / `module:`). */
@@ -240,6 +242,11 @@ export function targetTitle(t: InstallTarget): string | null {
  * non-installable module kinds throw.
  */
 export function targetArtifacts(t: InstallTarget): AgentArtifacts {
+  const art = allArtifacts(t);
+  return t.hooks === false ? { ...art, hooks: [] } : art;
+}
+
+function allArtifacts(t: InstallTarget): AgentArtifacts {
   if (t.kind === "flow") {
     const flow = mergedProjects()[t.id];
     if (!flow) throw new UnknownTargetError(`unknown flow '${t.id}'`);
@@ -319,16 +326,14 @@ function resolveInstallValues(
 /**
  * Execute the install plan for a target over its manifest bucket. `force`
  * overwrites a conflicting `.mcp.json` entry (the prior value is snapshotted in
- * the manifest for the N172 uninstall-undo). `hooks: false` leaves the target's hooks
- * out, for a project that said no to them. Returns the per-target emit reports.
+ * the manifest for the N172 uninstall-undo). Returns the per-target emit reports.
  */
 export function executeInstall(
   t: InstallTarget,
   projectRoot: string,
-  opts: { values?: Record<string, string>; force?: boolean; hooks?: boolean } = {},
+  opts: { values?: Record<string, string>; force?: boolean } = {},
 ): EmitReport[] {
-  const all = targetArtifacts(t); // throws Unknown/NotInstallable
-  const art = opts.hooks === false ? { ...all, hooks: [] } : all;
+  const art = targetArtifacts(t); // throws Unknown/NotInstallable
   const values = resolveInstallValues(art, projectRoot, opts.values ?? {});
   return applyArtifacts(
     art,
