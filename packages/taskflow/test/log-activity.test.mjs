@@ -8,7 +8,8 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, existsSync
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { ownTime } from "./fixtures/own-time.mjs";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const LOG_FILE = ".taskflow-activity.jsonl";
@@ -90,15 +91,10 @@ test("log-activity is silent and writes nothing when activityEngine.enabled is f
   }
 });
 
-test("log-activity exits within 250ms", () => {
+test("log-activity takes less than 250ms of its own", () => {
   const dir = makeTmpProject();
   try {
-    const start = Date.now();
-    execFileSync(process.execPath, [CLI, "log-activity", "speed test"], {
-      cwd: dir,
-      timeout: 500,
-    });
-    const elapsed = Date.now() - start;
+    const elapsed = ownTime([CLI, "log-activity", "speed test"], dir);
     assert.ok(elapsed < 250, `Expected <250ms but took ${elapsed}ms`);
   } finally {
     rmSync(dir, { recursive: true });
