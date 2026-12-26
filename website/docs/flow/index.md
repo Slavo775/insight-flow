@@ -15,7 +15,9 @@ ships two for everyday work:
 | **[Delivery team](./delivery.md)** | `delivery` | You talk to a Leader. It runs a Designer, Developer, Tester, Reviewer and Documenter; a Release master merges after your yes. **New projects start with it.** |
 | **[Step by step](#step-by-step)** | `default` | You run each step with its own command: `/task-analyze`, `/taskmaster`, `/task-implement`, `/task-review`, … |
 
-You can reassign a task to another flow (`insight-flow set-flow`) or make a
+You can reassign a task to another flow (`insight-flow set-flow`; a task in a
+[chain](../cli/git-and-flow.md#chains-flow--flow) can only move to a flow of its
+chain) or make a
 different flow the default for new tasks (`insight-flow set-default-flow`), but the
 Delivery team is what a new project gets. To switch a whole project, click **Use in this
 project** on the flow's page in the dashboard, or run `insight-flow use-flow <id>`. You

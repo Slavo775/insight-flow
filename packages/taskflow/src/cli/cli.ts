@@ -22,6 +22,8 @@ import { cmdSetFlow } from "./commands/set-flow.js";
 import { cmdRename } from "./commands/rename.js";
 import { cmdSetDefaultFlow } from "./commands/set-default-flow.js";
 import { cmdAdvance } from "./commands/advance.js";
+import { cmdSetChain } from "./commands/set-chain.js";
+import { cmdChainAdvance } from "./commands/chain-advance.js";
 import {
   cmdCurrent,
   cmdList,
@@ -64,6 +66,7 @@ import { cmdUseFlow } from "./commands/use-flow.js";
 import { cmdInstallLifecycleHooks } from "./commands/install-lifecycle-hooks.js";
 import { cmdMigrateHooks } from "./commands/migrate-hooks.js";
 import { cmdNotify } from "./commands/notify.js";
+import { cmdTrustHooks } from "./commands/trust-hooks.js";
 import { cmdLogActivity } from "./commands/log-activity.js";
 import { cmdLogEvent } from "./commands/log-event.js";
 import { cmdMcp } from "./commands/mcp.js";
@@ -106,9 +109,9 @@ function printHelp(): void {
     use-flow <flow-id> [--force] [--no-hooks]  Switch this project to a flow: install it, bind new tasks to it, update CLAUDE.md. 'use-flow delivery' is the Leader and the team, 'use-flow default' the step-by-step commands. Run it again after an update of insight-flow
     ui [--port 6006]                      Launch dashboard server
     master [--port 6100]                  Launch the multi-project overview server (folded in; formerly insight-flow-master)
-    mcp                                   Run the composer MCP server over stdio (list/create/edit/install/uninstall/delete modules·agents·flows). Register in .mcp.json as { "command": "insight-flow", "args": ["mcp"] }
+    mcp                                   Run the composer MCP server over stdio (list/create/edit/install/uninstall/delete modules·agents·flows; chains: no install). Register in .mcp.json as { "command": "insight-flow", "args": ["mcp"] }
 
-    create --title "..." [--type feat] [--priority high] [--tags a,b] [--with-analysis]
+    create --title "..." [--type feat] [--priority high] [--tags a,b] [--with-analysis] [--chain <chainId>]
     status --id Nxx --status <status> [--by agent]
     list [--status ready]
     current
@@ -134,6 +137,8 @@ function printHelp(): void {
     rename --id Nxx [--title "..."] [--type t] [--priority p]   Update a task's title/type/priority (N170)
     set-default-flow --flow <flowId>     Make a flow the binding default for new tasks (N167)
     advance --id Nxx --agent <agentId>   Advance via the agent's flow transition (N133)
+    set-chain --id Nxx --chain <chainId|none>   Bind/clear a task's chain of flows (ready-only; N267)
+    chain-advance --id Nxx [--to <flowId>] [--by <agent>]   At a terminal status, move a chained task into the next flow at 'ready' (N267)
     merge --id Nxx
     done --id Nxx
 
@@ -156,6 +161,7 @@ function printHelp(): void {
     install-lifecycle-hooks [--bin <path>] Install lifecycle event hooks (SessionStart, UserPromptSubmit, Stop, PreToolUse, PostToolUse, PermissionRequest) into .claude/settings.json (idempotent)
     migrate-hooks [--bin <path>]          Refresh hook scripts after upgrading the package; bumps taskflow.config.json.hooksVersion (idempotent)
     notify "<message>" [--title <t>] [--project <p>]   Fire an OS notification (fire-and-forget; respects notifications.cli)
+    trust-hooks [--yes] [--force]                       Review + approve this project's events.hooks shell commands (required before they run)
     log-activity "<message>"                            Emit free-form narrative to the activity feed (no-op when activityEngine.enabled is false)
     log-event <type> [--task Nxx] [--data <json>]       Emit a typed lifecycle event (mandatory: start|done; optional: active|idle|edit-start|edit-end|research-start|research-end|review-start|review-end|git-start|git-end)
     hook <ClaudeHookEventName> [--data <json>]          Sugar for log-event --source hook --hook-name <raw> (N68; accepts Stop|Notification|PreToolUse|PostToolUse|SessionStart|SessionEnd|UserPromptSubmit|SubagentStop|PermissionRequest)
@@ -227,13 +233,23 @@ async function run(): Promise<void> {
     // N213 — --register-hub / --no-register-hub force the hub opt-in
     // non-interactively; omit to be prompted (default No).
     const registerHub = opts["register-hub"] ? true : opts["no-register-hub"] ? false : undefined;
-    await initProject(process.cwd(), !!opts.force, {
+    const initResult = await initProject(process.cwd(), !!opts.force, {
       examples: !!opts.examples,
       yes: yesFlag,
       editor,
       registerHub,
       flow: typeof opts.flow === "string" ? opts.flow : undefined,
     });
+    // N275 blocker 2 — report kept (differing) command/role files on the CLI path
+    // too (previously only the hub endpoint surfaced them), so a consumer knows a
+    // customized command was preserved and can re-init with --force to upgrade it.
+    if (initResult.conflicts.length) {
+      console.log(
+        `\n[init] ${initResult.conflicts.length} existing file(s) kept (differ from insight-flow's output):`,
+      );
+      for (const c of initResult.conflicts) console.log(`  - ${c}`);
+      console.log("  Re-run with --force to overwrite them (this also replaces your role edits).");
+    }
   } else if (command === "master") {
     const port = opts.port ? parseInt(opts.port as string, 10) : undefined;
     await runMaster(port);
@@ -275,6 +291,9 @@ async function run(): Promise<void> {
   } else if (command === "notify") {
     const config = resolveConfig();
     cmdNotify(config, opts);
+  } else if (command === "trust-hooks") {
+    const config = resolveConfig();
+    cmdTrustHooks(config, opts);
   } else if (command === "log-activity") {
     const config = resolveConfig();
     cmdLogActivity(config, opts);
@@ -413,6 +432,12 @@ async function run(): Promise<void> {
         break;
       case "advance":
         cmdAdvance(config, master, opts);
+        break;
+      case "set-chain":
+        cmdSetChain(config, master, opts);
+        break;
+      case "chain-advance":
+        cmdChainAdvance(config, master, opts);
         break;
       case "merge":
         cmdMerge(config, master, opts);
