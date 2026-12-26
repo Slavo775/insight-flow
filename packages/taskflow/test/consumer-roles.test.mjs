@@ -28,7 +28,7 @@ const templatesRoles = resolve(here, "../templates/roles");
 function initIn(editor, extraConfig) {
   const dir = mkdtempSync(join(tmpdir(), "n275-"));
   if (extraConfig) writeFileSync(join(dir, "taskflow.config.json"), JSON.stringify(extraConfig));
-  execFileSync(process.execPath, [CLI, "init", "--editor", editor], {
+  execFileSync(process.execPath, [CLI, "init", "--editor", editor, "--flow", "default"], {
     cwd: dir,
     encoding: "utf-8",
   });
@@ -111,7 +111,7 @@ test("blocker 2: a legacy stub command is upgraded to the @-include form; user e
     );
     writeFileSync(resolve(cmdDir, "task-implement.md"), legacy);
     writeFileSync(resolve(cmdDir, "task-review.md"), "MY OWN task-review command\n");
-    execFileSync(process.execPath, [CLI, "init", "--editor", "claude"], {
+    execFileSync(process.execPath, [CLI, "init", "--editor", "claude", "--flow", "default"], {
       cwd: dir,
       encoding: "utf-8",
     });

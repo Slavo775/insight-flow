@@ -1,7 +1,6 @@
 // Makes a project work with a flow: installs its commands, roles and rules, binds new
 // tasks to it, and says so in CLAUDE.md / AGENTS.md. One step for the command line, for
 // `init` and for the dashboard, so all three leave a project in the same state.
-import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { resolveConfig, setDefaultFlow } from "../core/config.js";
@@ -13,13 +12,14 @@ import { foreignFiles, installedBuckets } from "./emit.js";
 import { executeInstall, executeUninstall, flowArtifacts, targetBucketId } from "./flow-install.js";
 import { DEFAULT_PROJECT, DELIVERY_PROJECT } from "./project.js";
 import { renderCursorSkill } from "./init/providers/cursor.js";
+import { isLegacyStub } from "./init/providers/skills.js";
 import { buildSkillList, selectProviders, type SkillDef } from "./init/providers/index.js";
 import { writeRoles } from "./init/roles.js";
 import { mergedComposedAgents, mergedProjects } from "./user-registry.js";
 
 /** The slash commands of a flow, as an editor's skills. */
 export function flowSkills(flowId: string, projectDir?: string): SkillDef[] {
-  if (flowId === DEFAULT_PROJECT.id) return buildSkillList();
+  if (flowId === DEFAULT_PROJECT.id) return buildSkillList([], resolveConfig(projectDir).rolesDir);
   const flow = mergedProjects(projectDir)[flowId];
   if (!flow) return [];
   const agents = Object.values(mergedComposedAgents(projectDir));
@@ -34,58 +34,6 @@ export function flowSkills(flowId: string, projectDir?: string): SkillDef[] {
     };
   });
 }
-
-/**
- * What every version until now wrote as the commands of the step-by-step flow: the start of
- * the SHA-256 of each text, without the header that Cursor's files have. A project that was
- * set up by one of them was not changed by anybody. Whoever changes a text in
- * `providers/skills.ts` checks that the one before is here.
- */
-const SHIPPED_BEFORE = new Set([
-  "8731a3ada60921e1",
-  "82fd815a45d61c9a",
-  "27a6ec77e8ee8d97",
-  "abed02a555f67f32",
-  "a5f819043f0433d8",
-  "efaed5f6524c2dba",
-  "611ecd47bf8663e8",
-  "34e2b8656ea8f0d1",
-  "b9665f6960516b01",
-  "845e97120168afd0",
-  "4410100c027153c0",
-  "e5a6c139ec04c46c",
-  "6cacd103d8a98c77",
-  "fa9fbd5eddf68047",
-  "488089e6a1f13b54",
-  "97e2d74c259d8764",
-  "cfbeecb06d6eb128",
-  "548d1c31154e1969",
-  // Version 2.12.
-  "254d0c17e7f92689",
-  "23eaff4c12ae5dec",
-  "9c00831ea26e41b5",
-  "2460414be814ac7d",
-  "850d73723dc1ac28",
-  "bc6cdac210d36a77",
-  "e397b0feb9e985a9",
-  "895d61055215f19a",
-  "daadb2cae28085c9",
-  "2488974ee7c0493e",
-  // For Cursor, where they differ from the ones above.
-  "00c379186ea8d21b",
-  "d5ae8a421f502380",
-  "984b120ad6f1fea3",
-  "62a8e09fc636cfd0",
-  "a478cda72cde4223",
-  "51e87add37f2341d",
-  "2e98efad8c80f525",
-  "a21cb9e1320e36d1",
-  "a255dd47f79555bd",
-  "31fe4be8d6f0d5f2",
-  "4ada79d48de06013",
-  "3f7cf2589a75abd4",
-  "0b08bfcf7c7b45e9",
-]);
 
 /** A command that is nothing but a pointer to the role file that insight-flow has for it. */
 function onlyNamesItsRole(name: string, body: string): boolean {
@@ -128,9 +76,8 @@ export function removeCommands(
       const text = read(path);
       if (!text) continue;
       const body = text.replace(/^---\n[^]*?\n---\n\n/, "");
-      const id = createHash("sha256").update(body).digest("hex").slice(0, 16);
       const shipped =
-        text === place.text(skill) || SHIPPED_BEFORE.has(id) || onlyNamesItsRole(skill.name, body);
+        text === place.text(skill) || isLegacyStub(body) || onlyNamesItsRole(skill.name, body);
       const called = new RegExp(`/${skill.name}(?![\\w-])`).test(others);
       if (shipped && !called) {
         rmSync(path);
@@ -242,7 +189,9 @@ export function switchFlow(
   }
 
   const gone = (
-    team ? buildSkillList().filter((s) => !s.overwrite) : flowSkills(DELIVERY_PROJECT.id, root)
+    team
+      ? flowSkills(DEFAULT_PROJECT.id, root).filter((s) => !s.overwrite)
+      : flowSkills(DELIVERY_PROJECT.id, root)
   ).filter((s) => !skills.some((mine) => mine.name === s.name));
   if (team) ignoreInGit(root, [".worktrees/"]);
   return { flow: flowId, reports, ...removeCommands(root, gone) };

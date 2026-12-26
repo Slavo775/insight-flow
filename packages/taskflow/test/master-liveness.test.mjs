@@ -122,7 +122,8 @@ test("SSRF guard: the refresh probe never fetches a non-loopback registered url"
     const b = await register(base, { projectId: "evil", label: "evil", url: "http://192.0.2.1:9" });
 
     const started = Date.now();
-    const list = (await (await fetch(base + "/api/hub/refresh", { method: "POST" })).json()).projects;
+    const list = (await (await fetch(base + "/api/hub/refresh", { method: "POST" })).json())
+      .projects;
     const elapsed = Date.now() - started;
 
     assert.equal(list.find((p) => p.id === a.id).online, true, "loopback probed → online");
@@ -188,7 +189,10 @@ test("N217: master serves a valid PWA manifest + icons; SW caches an offline she
     const m = await man.json();
     assert.equal(m.start_url, "/", "start_url is the hub");
     assert.equal(m.display, "standalone", "standalone display");
-    assert.ok(m.icons.some((i) => i.purpose === "maskable"), "has a maskable icon");
+    assert.ok(
+      m.icons.some((i) => i.purpose === "maskable"),
+      "has a maskable icon",
+    );
 
     const icon = await fetch(base + "/icon.svg");
     assert.equal(icon.status, 200, "icon served");
@@ -231,8 +235,18 @@ test("reconcile: a second register with the same path adopts the existing entry"
   const base = "http://localhost:" + port;
   const { close } = await startMasterServer({ port, standalone: false });
   try {
-    await register(base, { projectId: "old-label", label: "old-label", url: "", path: "/tmp/proj-recon" });
-    await register(base, { projectId: "Real Name", label: "Real Name", url: "http://x", path: "/tmp/proj-recon" });
+    await register(base, {
+      projectId: "old-label",
+      label: "old-label",
+      url: "",
+      path: "/tmp/proj-recon",
+    });
+    await register(base, {
+      projectId: "Real Name",
+      label: "Real Name",
+      url: "http://x",
+      path: "/tmp/proj-recon",
+    });
     // N219 — `path` is no longer exposed to clients, so discriminate by projectId:
     // the shared path reconciled the two registers into one entry, re-keyed to
     // the live projectId, and the old projectId is gone.
@@ -472,10 +486,13 @@ test("N221: /api/fs/list lists sub-folders within the browse root and rejects es
     // carries the attacker's hostname → refused (Host validation).
     const rawStatus = (headers) =>
       new Promise((resolve, reject) => {
-        const rq = httpGet({ hostname: "127.0.0.1", port, path: "/api/fs/list", headers }, (res) => {
-          resolve(res.statusCode);
-          res.resume();
-        });
+        const rq = httpGet(
+          { hostname: "127.0.0.1", port, path: "/api/fs/list", headers },
+          (res) => {
+            resolve(res.statusCode);
+            res.resume();
+          },
+        );
         rq.on("error", reject);
       });
     assert.equal(
@@ -615,7 +632,11 @@ test("N219: the master never proxies a project's /hub/* control-plane routes", a
     // refused — so a LAN peer can't reach the loopback-only /hub/reregister via
     // /p/<id>/hub/reregister (which would arrive at the project from the master's
     // own loopback socket, defeating its gate).
-    await register(base, { projectId: "hubguard", label: "hubguard", url: "http://127.0.0.1:59998" });
+    await register(base, {
+      projectId: "hubguard",
+      label: "hubguard",
+      url: "http://127.0.0.1:59998",
+    });
     const blocked = await fetch(base + "/p/hubguard/hub/reregister", { method: "POST" });
     assert.equal(blocked.status, 404, "/hub/* under the proxy is refused");
     assert.equal((await blocked.json()).error, "Not found", "generic 404, endpoint not revealed");

@@ -5,9 +5,11 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   loadUserRegistries,
   mergedModuleRegistry,
@@ -250,4 +252,25 @@ test("N166: a flow edge to an unknown target (not agent, not terminal) is still 
   };
   const dir = project({ projects: { "bad.json": BAD } });
   assert.throws(() => loadUserRegistries(dir), /undeclared agent or terminal 'nowhere'/);
+});
+
+test("prompt-build --compose takes the project's own agents too (#176)", () => {
+  const dir = project({
+    modules: { "greeting.json": GREETING },
+    agents: { "greeter.json": AGENT },
+  });
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const compose = (id) =>
+    spawnSync(process.execPath, [cli, "prompt-build", "--compose", id], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  const greeter = compose("custom:greeter");
+  assert.equal(greeter.status, 0, greeter.stderr);
+  assert.match(greeter.stdout, /Say hello before starting/);
+  assert.equal(compose("task-implement").status, 0, "the shipped ones as before");
+
+  const unknown = compose("custom:nobody");
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /Unknown composed agent 'custom:nobody'\. Known: .*custom:greeter/);
 });

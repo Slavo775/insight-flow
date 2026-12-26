@@ -347,6 +347,10 @@ FLOW BINDING
   - Each task carries Task.flowId; a type→flow map decides which flow a new task binds to on creation.
   - set-flow reassigns a task's flow (ready-only). The main/starter agent stamps flow identity on create.
 
+FLOW CHAINS
+  - A chain (insightFlow/chains/*.json) links whole flows: a terminal status of one flow leads to the next flow, at "ready".
+  - A task may carry Task.chainId. chain-advance moves it on, keeps its folder and history, and names the next flow's entry command.
+
 EVERYTHING READS THE FLOW (fan-out)
   - Kanban columns render from the status sets of the flows in use: the project's own and those of its tasks.
   - The flow map draws agents, their subagents and terminal nodes, and marks who has a task.

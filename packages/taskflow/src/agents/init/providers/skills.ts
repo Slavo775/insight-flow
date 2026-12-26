@@ -54,33 +54,62 @@ const BUILTIN_SKILL_META: ReadonlyArray<{ name: string; description: string }> =
 ];
 
 /**
- * N275 (review blocker 2) — sha256 of every historical built-in command body
- * insight-flow has ever written (collected by walking git history + a real older
- * consumer). A `.claude/commands/<name>.md` whose content hashes to one of these
- * is insight-flow's OWN former output (a legacy stub), never user content, so
- * re-init may safely UPGRADE it to the @-include form. Anything else is reported
- * as a conflict and preserved. Incompleteness is safe: an unknown body is simply
- * reported, not clobbered.
+ * N275 (review blocker 2) — what older versions wrote as built-in commands: the start of
+ * the sha256 of each text, without the header that Cursor's files have (collected by
+ * walking git history + a real older consumer). A command file whose content hashes to one
+ * of these is insight-flow's OWN former output (a legacy stub), never user content, so
+ * re-init may safely UPGRADE it to the @-include form, and a project that switches to
+ * another flow may lose it. Anything else is reported and preserved. Incompleteness is
+ * safe: an unknown body is simply reported, not clobbered.
  */
-const LEGACY_STUB_SHA256: ReadonlySet<string> = new Set([
-  "23eaff4c12ae5decb396841feddfa8b4f3f5c9af4a7c37ff2f9fac857e4482f8",
-  "2460414be814ac7d24d4dcfbe4f4f1a02a39b5d59d0b2ba89bc9cc583531f33d",
-  "2488974ee7c0493e3d73abe697beac5300ae91682442beae81db965681377766",
-  "254d0c17e7f9268983864747fe6e10aa1e40ef12fe3534dfbf3e5d8e0e74d4d7",
-  "4410100c027153c05e11eac21fc3b76b32a030c9179f2f3450dbb7230e8cdfbc",
-  "845e97120168afd029afff529e7c5b5c31c8b255d4f8743db3097485a68a4dcc",
-  "850d73723dc1ac28776b0a3e021595c11fb7dfec6e5c36f884f0f30ff3306145",
-  "895d61055215f19ad6d06539ee3740aa6adb6b0460a606c93c66bcdeed5bdb7b",
-  "9c00831ea26e41b55bf0ab8335f8e82e14d6f7e90fb8e6ed01f26fa508859b80",
-  "bc6cdac210d36a77db7cbc500b8738f2e61fab382649edcef03fe9e7545c1d4a",
-  "cfbeecb06d6eb128c100a24093126daa19c1fd76dbbfa0e3a2882071197ffa78",
-  "daadb2cae28085c9676a94af160d44da5113206e9214a023248db706cd97ca56",
-  "e397b0feb9e985a95b93bec50fb0b891c5c6faae133b64cd4eec3fab3a97f452",
+const LEGACY_STUBS: ReadonlySet<string> = new Set([
+  "23eaff4c12ae5dec",
+  "2460414be814ac7d",
+  "2488974ee7c0493e",
+  "254d0c17e7f92689",
+  "27a6ec77e8ee8d97",
+  "34e2b8656ea8f0d1",
+  "4410100c027153c0",
+  "488089e6a1f13b54",
+  "548d1c31154e1969",
+  "611ecd47bf8663e8",
+  "6cacd103d8a98c77",
+  "82fd815a45d61c9a",
+  "845e97120168afd0",
+  "850d73723dc1ac28",
+  "8731a3ada60921e1",
+  "895d61055215f19a",
+  "97e2d74c259d8764",
+  "9c00831ea26e41b5",
+  "a5f819043f0433d8",
+  "abed02a555f67f32",
+  "b9665f6960516b01",
+  "bc6cdac210d36a77",
+  "cfbeecb06d6eb128",
+  "daadb2cae28085c9",
+  "e397b0feb9e985a9",
+  "e5a6c139ec04c46c",
+  "efaed5f6524c2dba",
+  "fa9fbd5eddf68047",
+  // For Cursor, where they differ from the ones above.
+  "00c379186ea8d21b",
+  "0b08bfcf7c7b45e9",
+  "2e98efad8c80f525",
+  "31fe4be8d6f0d5f2",
+  "3f7cf2589a75abd4",
+  "4ada79d48de06013",
+  "51e87add37f2341d",
+  "62a8e09fc636cfd0",
+  "984b120ad6f1fea3",
+  "a21cb9e1320e36d1",
+  "a255dd47f79555bd",
+  "a478cda72cde4223",
+  "d5ae8a421f502380",
 ]);
 
 /** True if `text` is a known legacy insight-flow-written built-in command stub. */
 export function isLegacyStub(text: string): boolean {
-  return LEGACY_STUB_SHA256.has(createHash("sha256").update(text).digest("hex"));
+  return LEGACY_STUBS.has(createHash("sha256").update(text).digest("hex").slice(0, 16));
 }
 
 /**

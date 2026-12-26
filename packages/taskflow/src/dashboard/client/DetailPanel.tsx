@@ -307,7 +307,10 @@ function DocViewer({ folder }: { folder: string }) {
         <div className="empty">Failed to load {active}.md.</div>
       ) : (
         <div className="markdown-body">
-          <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, mdSanitizeSchema]]}>
+          <Markdown
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[[rehypeSanitize, mdSanitizeSchema]]}
+          >
             {content || ""}
           </Markdown>
         </div>

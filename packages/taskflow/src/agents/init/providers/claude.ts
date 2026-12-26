@@ -50,7 +50,7 @@ export const claudeProvider: EditorProvider = {
       say(`[claude] Wrote ${created} skill command(s) to .claude/commands/`);
     }
     if (upgraded > 0) {
-      console.log(`[claude] Upgraded ${upgraded} legacy skill command(s) to the @-include form`);
+      say(`[claude] Upgraded ${upgraded} legacy skill command(s) to the @-include form`);
     }
     if (skipped > 0) {
       say(`[claude] Skipped ${skipped} existing skill command(s) in .claude/commands/`);

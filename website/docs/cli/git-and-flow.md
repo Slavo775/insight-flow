@@ -64,10 +64,9 @@ same flow can be used in many chains. A chain lives in
 - Deleting a flow that a chain names is refused; so is a flow edit that removes
   a linked terminal status or the entry agent of a linked-to flow.
 
-When a chained task reaches a terminal with links, the lifecycle command that got
-it there (`merge`, `done`, `advance`, `review-end`, …) prints one `chain next:`
-line per link on stderr, after the new status is saved. The raw `status` override
-does not print it.
+When a chained task reaches a terminal with links, the command that got it there
+(`status`, `merge`, `done`, `advance`, `review-end`, …) prints one `chain next:`
+line per link on stderr, after the new status is saved.
 
 ```text
 chain next: flow custom:deploy-beta — run `insight-flow chain-advance --id N42 --to custom:deploy-beta` then `/task-git` (mode: gated)

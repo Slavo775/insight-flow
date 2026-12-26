@@ -295,16 +295,13 @@ test("/api/agents exposes an agent's subagents", async () => {
 // N108 — flows list + per-id project lookup.
 test("projects list and ?id= lookup", async () => {
   await withServer(async () => {
-    const { projects } = await (await api("/api/projects", "GET")).json();
-    // The Delivery team, the flow of new projects, has a test of its own below.
-    assert.ok(projects.find((p) => p.id === "delivery" && p.source === "builtin"));
-    let list = { projects: projects.filter((p) => p.id !== "delivery") };
-    // N194 — two built-in flows now ship: `default` + `composer-authoring`.
+    let list = await (await api("/api/projects", "GET")).json();
+    // The built-in flows: the Delivery team, the step-by-step `default`, composer authoring.
     const builtinIds = list.projects
       .filter((p) => p.source === "builtin")
       .map((p) => p.id)
       .sort();
-    assert.deepEqual(builtinIds, ["composer-authoring", "default"]);
+    assert.deepEqual(builtinIds, ["composer-authoring", "default", "delivery"]);
     assert.ok(list.projects.find((p) => p.id === "default" && p.source === "builtin"));
 
     const def = await (await api("/api/project", "GET")).json();

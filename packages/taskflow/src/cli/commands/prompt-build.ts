@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 import type { ParsedArgs, TaskflowConfig, AgentGitPermissions } from "../../core/types.js";
 import { applyAgentExtensions, AGENT_ROLE_FILE_MAP } from "../../agents/agents.js";
-import { composeAgent, collectArtifacts, COMPOSED_AGENTS } from "../../agents/compose.js";
+import {
+  composeAgentById,
+  collectArtifacts,
+  COMPOSED_AGENTS,
+  MODULE_REGISTRY,
+} from "../../agents/compose.js";
+import { mergedComposedAgents, mergedModuleRegistry } from "../../agents/user-registry.js";
 import { applyArtifacts } from "../../agents/emit.js";
 import { ComposedAgentSchema } from "../../core/schema/index.js";
 import { resolveProjectRoot } from "../../core/paths.js";
@@ -237,8 +243,9 @@ export function cmdPromptBuild(config: TaskflowConfig, opts: ParsedArgs): void {
 
   // N90/N92 — agent-module composer (JSON canonical):
   //   `prompt-build --compose [<agent-id>] [--def <file.json>] [--out <dir>] [--apply]`.
-  // With no id, composes every known agent; `--def` loads an additional
-  // project-local composed-agent definition (Zod-validated) — the affordance
+  // With no id, composes every shipped agent. With one, takes it from the registry
+  // that `install` uses, the project's own agents and modules included. `--def` loads
+  // an additional composed-agent definition (Zod-validated) — the affordance
   // that lets a consumer adopt integration modules without shipping a new
   // built-in agent. With --out, writes <id>.composed.md files; with --apply,
   // writes each agent's canonical role file (when a mapping exists) and emits
@@ -255,8 +262,13 @@ export function cmdPromptBuild(config: TaskflowConfig, opts: ParsedArgs): void {
       projectRoot = cwd;
     }
 
-    const defs = { ...COMPOSED_AGENTS };
+    let defs = { ...COMPOSED_AGENTS };
+    let modules = MODULE_REGISTRY;
     try {
+      if (id) {
+        defs = mergedComposedAgents(projectRoot);
+        modules = mergedModuleRegistry(projectRoot);
+      }
       if (typeof opts.def === "string") {
         const raw = JSON.parse(readFileSync(resolve(cwd, opts.def), "utf-8")) as unknown;
         const custom = ComposedAgentSchema.parse(raw);
@@ -270,11 +282,8 @@ export function cmdPromptBuild(config: TaskflowConfig, opts: ParsedArgs): void {
 
     for (const agentId of ids) {
       let md: string;
-      let def: (typeof defs)[string];
       try {
-        def = defs[agentId];
-        if (!def) throw new Error(`Unknown composed agent '${agentId}'. Known: ${ids.join(", ")}`);
-        md = composeAgent(def);
+        md = composeAgentById(agentId, defs, modules);
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err));
         process.exit(1);
@@ -299,7 +308,8 @@ export function cmdPromptBuild(config: TaskflowConfig, opts: ParsedArgs): void {
           console.log(`no role-file mapping for '${agentId}' — MD not written (artifacts only)`);
         }
         try {
-          for (const report of applyArtifacts(collectArtifacts(def), projectRoot, def.id)) {
+          const artifacts = collectArtifacts(defs[agentId], modules);
+          for (const report of applyArtifacts(artifacts, projectRoot, agentId)) {
             console.log(`${report.action} ${report.target}`);
           }
         } catch (err) {

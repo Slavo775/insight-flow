@@ -1168,12 +1168,6 @@ export function startServer(config: TaskflowConfig, port?: number): void {
     // Make this project work with a flow, in one step: install its files, bind new
     // tasks to it, write its commands into CLAUDE.md. The same as `use-flow`.
     if (url.pathname === "/api/use-flow" && req.method === "POST") {
-      // It writes files, so a page of another site that the browser has open can't ask for it.
-      const from = req.headers["sec-fetch-site"];
-      if (from && from !== "same-origin" && from !== "none") {
-        sendJson(res, 403, { ok: false, error: "cross-site request refused" });
-        return;
-      }
       void readBody(req, res).then((body) => {
         if (body === null) return;
         try {
