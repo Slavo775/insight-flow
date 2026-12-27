@@ -22,7 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { switchAtWork, taskIn, whereIs } from "../dist/index.js";
+import { taskIn, whereIs } from "../dist/index.js";
 
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -234,9 +234,13 @@ test("settings that can't be read stay as they are, and the person hears about i
   assert.equal(r.status, 1);
   assert.match(r.stdout, /\.claude: \S.*\n\.claude-work: on/);
   assert.equal(readFileSync(settings, "utf-8"), "{ // mine\n}");
+  const { profiles } = JSON.parse(cli(["--off", "--profile", "none", "--json"]).stdout);
   assert.deepEqual(
-    switchAtWork(false, { home, only: ["none"] }).map((p) => p.profile),
-    [".claude", ".claude-work"],
+    profiles.map((p) => [p.profile, p.on]),
+    [
+      [".claude", false],
+      [".claude-work", true],
+    ],
   );
 });
 
