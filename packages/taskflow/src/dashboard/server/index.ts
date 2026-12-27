@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { createServer, get as httpGet, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync, unlinkSync, existsSync, readdirSync, watch, type FSWatcher } from "node:fs";
 import { normalize, resolve, sep, dirname } from "node:path";
@@ -94,6 +95,10 @@ import {
 import { resolveProjectRoot } from "../../core/paths.js";
 import { neighbourApps, placeOf } from "../../core/neighbours.js";
 import { atWork, isSameFolder, shownAtWork } from "../../core/at-work.js";
+import { askLab, tellLab, type LabReport } from "../../core/lab.js";
+import { AgentTuningSchema, readTuning } from "../../core/tuning.js";
+import { agentsWithTuning, publishAgents } from "../../agents/agent-cards.js";
+import { givenUp, takeSuggestion, tuneAgent } from "../../agents/learn.js";
 import { writeServerPortPointer, clearServerPortPointer } from "../../core/global-config.js";
 import {
   readSecrets,
@@ -159,6 +164,9 @@ function currentFlowId(flows: Record<string, unknown>): string {
   }
   return DEFAULT_PROJECT.id;
 }
+
+/** The last answer of AI Session Lab, or the one that is on its way. */
+let lab: { at: number; said: Promise<LabReport> } | null = null;
 
 /** What the project's flow is called, for the hub: it says something also where there are no tasks. */
 function currentFlowTitle(): string | undefined {
@@ -1108,6 +1116,64 @@ export function startServer(config: TaskflowConfig, port?: number): void {
       return;
     }
 
+    // The agents of the project's flow, with what the project sets for each. A PUT sets it for
+    // one of them, `*` for all, and writes the agents' files anew.
+    if (url.pathname === "/api/tuning" && (req.method ?? "GET") === "GET") {
+      sendJson(res, 200, agentsWithTuning(resolveProjectRoot()));
+      return;
+    }
+    const tuned = /^\/api\/tuning\/([^/]+)$/.exec(url.pathname);
+    if (tuned && req.method === "PUT") {
+      const agent = decodeURIComponent(tuned[1]);
+      void readBody(req, res).then((body) => {
+        if (body === null) return;
+        const root = resolveProjectRoot();
+        try {
+          const tuning = AgentTuningSchema.parse(JSON.parse(body));
+          const before = readTuning(root)[agent] ?? {};
+          tuneAgent(root, agent, tuning);
+          transport.emit("custom-defs-changed", { at: new Date().toISOString() });
+          lab = null;
+          // Nobody waits for this: without the lab the project's setting is just as good.
+          for (const id of givenUp(before, tuning)) {
+            tellLab(id, "unimplement", root).catch(() => undefined);
+          }
+          sendJson(res, 200, agentsWithTuning(root));
+        } catch (err) {
+          const why =
+            err instanceof ZodError
+              ? err.issues.map((i) => i.message).join("; ")
+              : (err as Error).message;
+          sendJson(res, 400, { error: why });
+        }
+      });
+      return;
+    }
+
+    // What AI Session Lab knows about the work of these agents. It takes a second or two, so an
+    // answer is kept for a minute. A POST takes one of its proposals, or turns it down.
+    if (url.pathname === "/api/lab" && (req.method ?? "GET") === "GET") {
+      if (!lab || Date.now() - lab.at > 60_000) {
+        lab = { at: Date.now(), said: askLab(resolveProjectRoot()) };
+      }
+      void lab.said.then((report) => sendJson(res, 200, report));
+      return;
+    }
+    const proposal = /^\/api\/lab\/([A-Za-z0-9]{2,40})\/(take|refuse)$/.exec(url.pathname);
+    if (proposal && req.method === "POST") {
+      const root = resolveProjectRoot();
+      const [, id, what] = proposal;
+      const done = what === "take" ? takeSuggestion(root, id) : tellLab(id, "reject", root);
+      done
+        .then((result) => {
+          transport.emit("custom-defs-changed", { at: new Date().toISOString() });
+          sendJson(res, 200, { ok: true, ...result });
+        })
+        .catch((err: Error) => sendJson(res, 400, { error: err.message }))
+        .finally(() => (lab = null));
+      return;
+    }
+
     if (url.pathname === "/api/work-tasks") {
       try {
         const files = readdirSync(workDir).filter((f) => f.endsWith(".json"));
@@ -1962,6 +2028,7 @@ export function startServer(config: TaskflowConfig, port?: number): void {
   const bindHost = listenHost();
   const onListen = (): void => {
     writeServerPortPointer(portPointerRoot, serverPort);
+    publishAgents([portPointerRoot]);
     const engineStatus = configEnabled ? "Activity engine ON" : "Activity engine OFF";
     console.log("\n  Taskflow Dashboard\n");
     console.log("  Local:   http://localhost:" + serverPort);

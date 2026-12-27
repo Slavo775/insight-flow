@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AgentExtensions } from "../core/types.js";
+import { lessonsFor, lessonsText, type Tuning } from "../core/tuning.js";
 
 export const AGENT_ROLE_FILE_MAP: Record<string, string> = {
   "task-analyze": "TASK_ANALYZER_ROLE.md",
@@ -51,5 +52,25 @@ export function applyAgentExtensions(rolesDir: string, extend: AgentExtensions):
 
     writeFileSync(filePath, content);
     console.log(`Applied extensions to ${agentName} (${fileName})`);
+  }
+}
+
+const LESSONS = /\n*<!-- insight-flow:lessons:start -->[^]*?<!-- insight-flow:lessons:end -->\n?/;
+
+/**
+ * Puts a project's lessons at the end of the role files of the step-by-step flow, and takes away
+ * those that the project no longer has. The rest of a file is the person's and stays as it is.
+ */
+export function applyLessons(rolesDir: string, tuning: Tuning): void {
+  for (const [agent, file] of Object.entries(AGENT_ROLE_FILE_MAP)) {
+    const path = resolve(rolesDir, file);
+    if (!existsSync(path)) continue;
+    const now = readFileSync(path, "utf-8");
+    const own = now.replace(LESSONS, "\n");
+    const lessons = lessonsText(lessonsFor(tuning, agent));
+    const next = lessons
+      ? `${own.trimEnd()}\n\n<!-- insight-flow:lessons:start -->\n${lessons}<!-- insight-flow:lessons:end -->\n`
+      : own;
+    if (next !== now) writeFileSync(path, next);
   }
 }

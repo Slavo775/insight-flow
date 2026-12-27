@@ -34,6 +34,17 @@ run yourself.
 | `set-chain` | Bind a task to a chain of flows, or clear it with `none` (only while `ready`). If the task's flow is not in the chain, the task moves to the chain's first flow. Flags: `--id`, `--chain`. |
 | `chain-advance` | At a terminal status, move a chained task into the next flow of its chain at `ready`. Flags: `--id`, `--to` (needed when several links leave that terminal), `--by`. |
 
+## Agents
+
+| Command | Purpose |
+|---------|---------|
+| `tune` | List the agents of the project's flow with what the project sets for each. Flag: `--json`. |
+| `tune <agent>` | Set something for one agent (`team-tester`, `task-leader`), or for all of them with `'*'`. Flags: `--model`, `--effort`, `--cache 5m\|1h`, `--lesson "..."`, `--forget <number>`. The value `default` takes a setting back. |
+
+It is kept in `insightFlow/tuning.json` and goes into the agent's file at once, and
+again each time the flow is installed. The dashboard's
+[Agents page](../dashboard/views.md#of-this-project) sets the same.
+
 ## Chains (flow → flow)
 
 A **chain** links existing flows so one task can go through several of them

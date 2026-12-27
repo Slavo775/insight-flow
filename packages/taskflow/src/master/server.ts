@@ -28,6 +28,7 @@ import { appendLog, readMerged, countByLevel } from "../core/log-store.js";
 import { LogInputSchema } from "../core/schema/index.js";
 import { neighbourApps, placeOf } from "../core/neighbours.js";
 import { atWork, isSameFolder, shownAtWork } from "../core/at-work.js";
+import { publishAgents } from "../agents/agent-cards.js";
 import { atWorkProfiles, refreshAtWork, switchAtWork } from "../agents/at-work-hooks.js";
 import { SseTransport } from "../core/transport.js";
 import {
@@ -1720,6 +1721,8 @@ export async function startMasterServer(
   } catch (err) {
     console.error(`[hub] at work: ${(err as Error).message}`);
   }
+  // Other tools get the agents of every project from one file. After an update they can be others.
+  setImmediate(() => publishAgents(readHubRegistry().map((p) => p.path)));
 
   return {
     close() {

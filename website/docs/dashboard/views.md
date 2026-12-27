@@ -97,6 +97,29 @@ The page gathers everything about the task in one place:
 The agents browser (`/agent`, or `/agent/<id>`) lists every composed
 [agent](../concepts/agents.md) in the sidebar with its title and description.
 
+### Of this project
+
+The first page shows the agents that this project works with, and what it sets for
+each on top of its flow. **Change** opens the form:
+
+- **Model, effort and prompt cache** of a subagent. An agent that you start by a
+  command runs on the session's own.
+- **Lessons**, one on each line. They go to the end of the agent's text. Those at
+  **All agents** go to every one of them.
+
+What you save lies in `insightFlow/tuning.json`, and the agents' files are written
+anew at once. It stays when the flow is installed again. In the terminal,
+[`insight-flow tune`](../cli/git-and-flow.md#agents) does the same.
+
+When AI Session Lab (0.7 or newer) is on the same Mac, each agent also shows how its
+work goes: runs, results, cost, whether the last two weeks were better or worse than
+the four before, and what each change did. A proposal of the lab has two buttons.
+**Use it** puts the rule or the setting into the agent, and the lab measures it from
+then on. **Not this** turns it down. When you take such a lesson out again, the lab
+hears about it. Of a project that the lab keeps without names there is nothing here.
+
+### A definition
+
 :::note 📸 Screenshot pending
 _Screenshot to add: an agent detail page with its composition map of modules._
 (save as `static/img/dashboard/agents.png`, then embed here)

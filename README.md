@@ -85,6 +85,7 @@ And you get:
 - **Agent composition v2** — an everything-is-a-module registry (with `mcp` / `hook` / `skill` / bundle kinds) plus user-space registries and CRUD forms to author your own modules, agents, and projects.
 - **Multi-project hub** — a single-origin, installable PWA that switches between all your insight-flow projects: it reverse-proxies each dashboard at `/project/<id>/`, starts stopped projects, creates new ones from the browser, and streams live status + unified notifications (works from your phone via `INSIGHT_FLOW_TRUSTED_HOSTS`). Run `insight-flow master` → `http://localhost:6100/overview`.
 
+- **Agents that learn** — each project can set a model, an effort and lessons for an agent, on the dashboard or with `insight-flow tune`. They stay when the flow is updated. With AI Session Lab on the same Mac you see how each agent does, and take its proposals with one click.
 - **Who works on what now** — switch it on in the hub and see each Claude Code session on the computer: its agent, its subagents, the task, and whether it waits for you. The flow map marks the agents that work at this moment.
 
 ## Dashboard
@@ -178,6 +179,7 @@ insight-flow rename --id N00 --title "..." [--type ...] [--priority ...]  # Upda
 insight-flow set-flow --id N00 --flow <flowId>   # Bind a task to a flow
 insight-flow migrate          # Migrate from legacy tracker.json format
 insight-flow migrate-layout   # Move an existing project to the insightFlow/ layout
+insight-flow tune             # What this project sets for its agents: model, effort, lessons
 insight-flow at-work [--json] # Who works on what now, in every project (--on / --off switches it)
 insight-flow help             # Show help
 insight-flow version          # Show version

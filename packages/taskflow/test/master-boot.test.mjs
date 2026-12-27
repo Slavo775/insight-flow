@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { startMasterServer } from "../dist/index.js";
 
 test("folded master server serves /overview and rejects registration in standalone", async () => {
-  const port = 6500 + Math.floor(Math.random() * 200);
+  // fetch refuses some ports, such as 6566 and 6665 to 6669. There are none of them here.
+  const port = 9700 + Math.floor(Math.random() * 100);
   const base = "http://localhost:" + port;
   const { close } = await startMasterServer({ port, standalone: true });
   try {

@@ -1,4 +1,7 @@
 import type { Task, FlowStatus } from "./lib.js";
+import type { AgentCard } from "../../agents/agent-cards.js";
+import type { LabReport } from "../../core/lab.js";
+import type { AgentTuning } from "../../core/tuning.js";
 import type { AtWorkView } from "./AtWorkList.js";
 import type { NeighbourApp } from "./neighbours.js";
 import { apiFetch } from "./base.js";
@@ -56,6 +59,40 @@ export async function fetchNeighbours(): Promise<NeighboursResponse> {
   if (!res.ok) throw new Error("Failed to look for other apps (" + res.status + ")");
   return res.json();
 }
+
+/** What the project sets for its agents, and what AI Session Lab knows about their work. */
+export interface TuningResponse {
+  all: AgentTuning;
+  agents: AgentCard[];
+}
+
+async function answered<T>(res: Response): Promise<T> {
+  const said = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(said.error ?? `It did not work (${res.status})`);
+  return said;
+}
+
+export const fetchTuning = async (): Promise<TuningResponse> =>
+  answered(await apiFetch("/api/tuning"));
+
+/** Sets everything that the project has for one agent, `*` for all. */
+export const saveTuning = async (agent: string, tuning: AgentTuning): Promise<TuningResponse> =>
+  answered(
+    await apiFetch(`/api/tuning/${encodeURIComponent(agent)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(tuning),
+    }),
+  );
+
+export const fetchLab = async (): Promise<LabReport> => answered(await apiFetch("/api/lab"));
+
+/** Takes a proposal of the lab, or turns it down. `untold` is why the lab could not write it down. */
+export const answerLab = async (
+  id: string,
+  what: "take" | "refuse",
+): Promise<{ untold?: string }> =>
+  answered(await apiFetch(`/api/lab/${id}/${what}`, { method: "POST" }));
 
 /** Who works in this project now. */
 export async function fetchAtWork(): Promise<AtWorkView[]> {

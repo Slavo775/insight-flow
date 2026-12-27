@@ -238,6 +238,7 @@ insight-flow migrate                            # Migrate from a legacy tracker.
 insight-flow migrate-layout [--dry-run] [--fix-strays]  # Move workTasks/ + .events into the consolidated insightFlow/ root (idempotent)
 insight-flow migrate-reviews                    # Split inline reviews/incidents into per-task side files (run once after upgrade)
 insight-flow migrate-hooks [--bin <path>]       # Refresh hook scripts after upgrading the package (idempotent)
+insight-flow tune [<agent>] [--model m] [--effort e] [--cache 1h] [--lesson "..."] [--forget <n>]  # What this project sets for its agents
 insight-flow at-work [--json]                   # Who works on what now, in every project
 insight-flow at-work --on|--off [--profile <name>]  # Switch it in your Claude Code profiles
 insight-flow trust-hooks [--yes] [--force]      # Review & approve this project's events.hooks; --yes approves, --force re-reviews
@@ -527,9 +528,24 @@ The **Delivery team** (new projects):
 
 Add an `agents` key to your `taskflow.config.json` to inject project-specific rules into built-in agents and register entirely new custom agents.
 
+### What a project sets for its agents
+
+Each agent of a project can have settings and lessons of its own, on top of the flow: the model, the effort and the prompt cache of a subagent, and lessons in words for any agent. Set them on the dashboard's **Agents** page, or in the terminal:
+
+```bash
+insight-flow tune                                            # the agents and what is set for each
+insight-flow tune team-tester --model sonnet --effort low    # "default" takes a setting back
+insight-flow tune team-tester --lesson "Run the test that failed alone first."
+insight-flow tune '*' --lesson "Use made-up data in tests."  # for all agents
+```
+
+They lie in `insightFlow/tuning.json` and go into the agents' files (`.claude/agents/*.md`, `.claude/commands/*.md`, or the role files of the step-by-step flow). They stay when the flow is installed again and when insight-flow brings newer texts.
+
+With **AI Session Lab** (0.7 or newer) on the same Mac, the page also shows how the work of each agent goes: runs, results, cost, and whether a change made it better or worse. The lab's proposals have a button, **Use it**, that puts the rule or the setting into the agent. From then on the lab measures what it did. insight-flow writes which agents each project has into `~/.insight-flow/agents.json`, so the lab can call them by their names. Without the lab the page has everything else.
+
 ### Extending built-in agents
 
-`agents.extend` is a map of built-in agent names to arrays of extra rule strings. Each rule is appended to the corresponding role file under a `## Project Extensions` section. Re-running `insight-flow init` replaces (not duplicates) the section.
+`agents.extend` is deprecated. Use `insight-flow tune`, which works in every flow. It is a map of built-in agent names to arrays of extra rule strings. Each rule is appended to the corresponding role file under a `## Project Extensions` section. Re-running `insight-flow init` replaces (not duplicates) the section.
 
 Valid agent names: `task-analyze`, `taskmaster`, `task-implement`, `task-review`, `task-review-fix`, `task-human-review`, `task-git`, `task-incident`, `task-request-changes`, `taskmaster-change`.
 

@@ -9,7 +9,8 @@ import {
 import { resolve } from "node:path";
 import type { TaskflowConfig } from "../../core/types.js";
 import { resolvePackageAsset } from "../../core/paths.js";
-import { applyAgentExtensions } from "../agents.js";
+import { applyAgentExtensions, applyLessons } from "../agents.js";
+import { readTuning } from "../../core/tuning.js";
 import { applyEnforcement } from "../../cli/commands/prompt-build.js";
 
 /**
@@ -62,6 +63,8 @@ export function writeRoles(
     );
     applyAgentExtensions(rolesDir, config.agents.extend);
   }
+
+  applyLessons(rolesDir, readTuning(cwd));
 
   // Strip WHEN TO NOTIFY block when cli notifications are disabled.
   if (config.notifications?.cli === false) {
