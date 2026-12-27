@@ -279,6 +279,7 @@ export function shownAtWork(who: AtWork, projectId?: string): AtWorkView {
 
 /** Writes the picture anew. When a moment came in the meantime, once more, so the last one is in it. */
 export function showAtWork(): void {
+  mkdirSync(getGlobalConfigDir(), { recursive: true });
   const sizes = (): string =>
     sessions()
       .map((s) => `${s}:${statSync(fileOf(s), { throwIfNoEntry: false })?.size}`)
