@@ -108,7 +108,7 @@ test("only apps that are here and can open a project are linked", (t) => {
 
 test("the hub starts a project, says what it is about and where it is, and stops it", async (t) => {
   const dir = folder(t);
-  const hubPort = 6500 + Math.floor(Math.random() * 200);
+  const hubPort = 9400 + Math.floor(Math.random() * 200);
   const master = { url: `http://127.0.0.1:${hubPort}` };
   const { root } = project(dir, "shop", { movedTo: "tasks" }, { master });
   // Of insight-flow only: what the person who runs the tests has is left alone.
