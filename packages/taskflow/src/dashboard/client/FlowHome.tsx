@@ -1,9 +1,10 @@
 // The start page of a project that keeps no tasks in insight-flow: the flow it works with, as a
 // map of the agents, and where its tasks are when they were moved to another app.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import { fetchProject, type ProjectDto } from "./api.js";
+import { deriveCommandName, fetchAtWork, fetchProject, type ProjectDto } from "./api.js";
+import { AtWorkList, useWhileSeen, type AtWorkView } from "./AtWorkList.js";
 import { Text } from "./components/index.js";
 import { FlowMap } from "./components/FlowMap.js";
 
@@ -50,9 +51,24 @@ export function noTasksText(movedTo: string | null, flow: ProjectDto | null): st
   return start ? `No tasks yet. Start one with /${start}.` : "No tasks yet.";
 }
 
+/** The agents of the map that work now: the one whose command a session runs, and its subagents. */
+export function workingNodes(flow: ProjectDto, sessions: AtWorkView[]): string[] {
+  const busy = sessions.filter((who) => who.state !== "idle");
+  const names = new Set(busy.flatMap((who) => [who.agent, ...who.team.map((t) => t.agent)]));
+  return [
+    ...flow.agents.filter((id) => names.has(deriveCommandName(id))),
+    ...(flow.team ?? []).filter((t) => names.has(t.name ?? t.id)).map((t) => t.id),
+  ];
+}
+
 export function FlowHome({ movedTo }: { movedTo: string | null }) {
   const [flow, setFlow] = useState<ProjectDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<AtWorkView[]>([]);
+  const look = useCallback(() => {
+    fetchAtWork().then(setSessions, () => undefined); // the page is whole without them
+  }, []);
+  useWhileSeen(look);
 
   useEffect(() => {
     let alive = true;
@@ -82,8 +98,13 @@ export function FlowHome({ movedTo }: { movedTo: string | null }) {
       <Text as="p" $variant="subtitle">
         {[flow.description, noTasksText(movedTo, flow)].filter(Boolean).join(" ")}
       </Text>
+      {sessions.length > 0 && (
+        <Map>
+          <AtWorkList sessions={sessions} />
+        </Map>
+      )}
       <Map>
-        <FlowMap project={flow} />
+        <FlowMap project={flow} highlightNodes={workingNodes(flow, sessions)} />
       </Map>
     </Panel>
   );

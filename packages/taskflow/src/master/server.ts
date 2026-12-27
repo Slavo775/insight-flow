@@ -27,6 +27,8 @@ import { resolvePackageAsset } from "../core/paths.js";
 import { appendLog, readMerged, countByLevel } from "../core/log-store.js";
 import { LogInputSchema } from "../core/schema/index.js";
 import { neighbourApps, placeOf } from "../core/neighbours.js";
+import { atWork, isSameFolder, shownAtWork } from "../core/at-work.js";
+import { atWorkProfiles, refreshAtWork, switchAtWork } from "../agents/at-work-hooks.js";
 import { SseTransport } from "../core/transport.js";
 import {
   sendJson,
@@ -1344,6 +1346,44 @@ export async function startMasterServer(
         return;
       }
 
+      // /api/hub/at-work — who works on what now, in each project on this computer, and the switch
+      // of the script that tells it. A page gets no folder and no process (N219), only the id of
+      // the project. The switch changes the settings of Claude Code, so only this computer has it.
+      if (url.pathname === "/api/hub/at-work" && ["GET", "POST"].includes(req.method ?? "")) {
+        const change = req.method === "POST";
+        if (!isTrustedActionRequest(req) || (change && !isLoopbackPeer(req))) {
+          sendJson(res, 403, { error: "request refused" });
+          return;
+        }
+        let profiles = atWorkProfiles();
+        if (change) {
+          const body = await readBody(req, res);
+          if (body === null) return;
+          let on: unknown;
+          try {
+            on = (JSON.parse(body) as { on?: unknown }).on;
+          } catch {
+            // not JSON: refused below
+          }
+          if (typeof on !== "boolean") {
+            sendJson(res, 400, { error: 'say { "on": true } or { "on": false }' });
+            return;
+          }
+          profiles = switchAtWork(on);
+        }
+        const known = registry.getAll();
+        sendJson(res, 200, {
+          profiles,
+          sessions: atWork().map((who) =>
+            shownAtWork(
+              who,
+              known.find((p) => p.path && isSameFolder(p.path, who.project))?.projectId,
+            ),
+          ),
+        });
+        return;
+      }
+
       // N214 — GET /api/hub/live?id&token — the passive liveness channel. While
       // this SSE connection is open the project is `online`; on close → offline.
       // No polling: liveness is the connection's lifetime.
@@ -1672,6 +1712,14 @@ export async function startMasterServer(
     if (host) server.listen(config.port, host, onListen);
     else server.listen(config.port, onListen);
   });
+
+  // The script behind "At work now" starts the insight-flow that wrote it. After an update that
+  // has to be this one. While it is switched off, nothing is written.
+  try {
+    refreshAtWork();
+  } catch (err) {
+    console.error(`[hub] at work: ${(err as Error).message}`);
+  }
 
   return {
     close() {

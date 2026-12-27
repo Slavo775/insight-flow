@@ -7,7 +7,7 @@ Copy any prompt below and paste it into Gemini (or any multimodal LLM) — each 
 > - Agent roles, lifecycle commands, or status transitions → rework **Diagram 1**
 > - Server federation (master server, project server routes, iframe integration, shard hydration) → rework **Diagram 2**
 > - Notification hooks, config keys, or notification channels → rework **Diagram 3**
-> - ActivityEngine, log format, enrichment hooks, verbosity config, or live push → rework **Diagram 4**
+> - ActivityEngine, log format, enrichment hooks, verbosity config, live push, or who is at work now → rework **Diagram 4**
 > - Flow model, flow editor, or flow-driven statuses → rework **Diagram 5**
 > - Agent composition v2 (registry, module kinds, install plan) → rework **Diagram 6**
 >
@@ -176,6 +176,7 @@ Project server HTTP routes:
   GET  /api/work-tasks/:file      → returns hydrated shard JSON (reviews.json + incidents.json merged in on-the-fly)
   GET  /api/activity              → returns recent activity events (last N from ActivityEngine ring buffer)
   GET  /api/neighbours            → the other apps on this Mac, and this project's place in them
+  GET  /api/at-work               → who works in this project now (Diagram 4b)
   POST /hub/stop?token=…          → ends the server. Only the hub has the token
   GET  /api/task-doc              → read-only markdown for a task's TASK/CHECKLIST/REVIEW/ANALYSIS (whitelisted + traversal-guarded)
   GET  /sse  (Server-Sent Events) → pushes snapshot / activity / file-change / status frames to the SPA
@@ -328,6 +329,26 @@ Key config knobs (all in taskflow.config.json activityEngine block):
 
 Style: use a vertical pipeline layout. At the top: two parallel input sources (Agent phase calls on the left, Enrichment hooks on the right). Both arrows point down to the .taskflow-activity.jsonl file. From the file, an arrow goes to the ActivityEngine box (show fs.watch + poll + ring buffer inside it). From the ActivityEngine, fan out to three outputs: /api/activity HTTP endpoint, native SSE "activity" frame → browser dashboard, and state push to master server. Add the config knobs as a side panel connected to the ActivityEngine and input sources with dashed arrows labelled with the config key that gates each connection.
 ```
+
+### 4b — Who works on what now
+
+```mermaid
+flowchart LR
+  subgraph profiles["Claude Code profiles, after the person switched it on"]
+    session([A session]) -->|"prompt, subagent, wait, end of a turn"| script["~/.insight-flow/at-work.sh"]
+    session -->|"a tool, at most once a minute"| script
+  end
+  script -->|"insight-flow at-work note"| moments["at-work/&lt;session&gt;.jsonl<br/>one line for each moment"]
+  moments -->|fold| picture["at-work.json<br/>one entry for each session"]
+  moments --> cli["insight-flow at-work"]
+  moments --> hub["/api/hub/at-work<br/>the hub's list and its switch"]
+  moments --> page["/api/at-work<br/>marks on the flow map"]
+  picture --> others["Other tools on the computer,<br/>such as Tasks"]
+```
+
+- It covers every project of the person, so it is in the profiles and not in a flow's `install`. The activity engine above is the one of a single project.
+- The files hold names of commands and numbers of tasks, no prompts and no output of tools. A page gets no folder and no process.
+- Sources: `src/core/at-work.ts`, `src/agents/at-work-hooks.ts`, `src/cli/commands/at-work.ts`.
 
 ---
 

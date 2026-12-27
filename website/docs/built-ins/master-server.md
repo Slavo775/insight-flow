@@ -75,6 +75,31 @@ When a newer version is published to npm, the overview shows a dismissible
 Dismissal is remembered per-version in `localStorage`, so it won't nag again for
 the same release.
 
+### At work now
+
+The overview can say which agent works on which task, in every project on the
+computer: `Leader on T-42`, with the Tester under it, at work for 12 minutes, or
+waiting for you. It is **off** until you press **Switch it on**. That adds one small
+script to the settings of each of your Claude Code profiles (`~/.claude`, and the
+likes of `~/.claude-work`), so it covers projects without insight-flow too and
+changes nothing in a repository. **Switch it off** takes the script away again.
+
+- **What it knows** — the command that a session runs, its subagents, the branch,
+  and the number of a task (`T-42`, `ACM-412`, `N03`, `#31`) that stands after the
+  command or in the name of the branch. Your prompts and the output of tools are
+  not kept.
+- **Where it is** — in `~/.insight-flow/at-work/` and as one picture in
+  `~/.insight-flow/at-work.json`, readable by your user alone. Nothing leaves the
+  computer. Other tools there can read the picture. The Tasks app shows on a task
+  who works on it.
+- **On a project's own page** the agents that work now are marked on the map of its
+  flow.
+
+For the tool that reads the picture: `sessions` has one entry for each open session
+of Claude Code. Leave out one whose process (`pid`) is gone, and take one that is
+`working` but silent for 15 minutes (`last`) as interrupted. The command
+[`insight-flow at-work --json`](../cli/events-and-hooks.md#at-work) has that done.
+
 When you open a project through the hub, a floating **`⌂ Hub`** link is injected
 into the page so you can jump back to the switcher.
 
@@ -378,6 +403,8 @@ unknown path returns `404`.
 | `POST` | `/api/hub/projects/:id/start` | Spawn a stopped dashboard | trusted-action |
 | `POST` | `/api/hub/projects/:id/stop` | End a running dashboard, wherever it was started | trusted-action |
 | `GET` | `/api/hub/neighbours` | The [other apps](../dashboard/views.md#in-other-apps) on this Mac, and each project's place in them | trusted-action + loopback-only |
+| `GET` | `/api/hub/at-work` | [Who works on what now](#at-work-now), without folders and processes, and the Claude Code profiles that tell it | trusted-action |
+| `POST` | `/api/hub/at-work` | `{ "on": true \| false }` switches it in those profiles | trusted-action + loopback-only |
 | `GET` | `/manifest.webmanifest`, `/icon*.svg` | PWA manifest + icons | — |
 | `GET` | `/sw.js`, `/hub-notify.js` | Service worker + notify client | — |
 | `GET` | `/sounds/*.mp3` | Notification sounds | — |

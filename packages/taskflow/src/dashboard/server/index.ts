@@ -93,6 +93,7 @@ import {
 } from "../../agents/emit.js";
 import { resolveProjectRoot } from "../../core/paths.js";
 import { neighbourApps, placeOf } from "../../core/neighbours.js";
+import { atWork, isSameFolder, shownAtWork } from "../../core/at-work.js";
 import { writeServerPortPointer, clearServerPortPointer } from "../../core/global-config.js";
 import {
   readSecrets,
@@ -1099,6 +1100,14 @@ export function startServer(config: TaskflowConfig, port?: number): void {
       return;
     }
 
+    // Who works in this project now. Nobody as long as the person has not switched it on.
+    if (url.pathname === "/api/at-work" && (req.method ?? "GET") === "GET") {
+      const root = resolveProjectRoot();
+      const sessions = atWork().filter((who) => isSameFolder(who.project, root));
+      sendJson(res, 200, { sessions: sessions.map((who) => shownAtWork(who)) });
+      return;
+    }
+
     if (url.pathname === "/api/work-tasks") {
       try {
         const files = readdirSync(workDir).filter((f) => f.endsWith(".json"));
@@ -1253,11 +1262,16 @@ export function startServer(config: TaskflowConfig, port?: number): void {
           : (definitionRevision("projects", project.id) ?? undefined),
         agentTitles: Object.fromEntries(project.agents.map((a) => [a, agentTitle(a)])),
         team: [...new Set(project.agents.flatMap((a) => composedAgents[a]?.subagents ?? []))].map(
-          (id) => ({
-            id,
-            title: moduleRegistry[id]?.title ?? id,
-            calledBy: project.agents.filter((a) => composedAgents[a]?.subagents?.includes(id)),
-          }),
+          (id) => {
+            const mod = moduleRegistry[id];
+            return {
+              id,
+              // What Claude Code calls it.
+              name: mod?.kind === "subagent" ? mod.name : id,
+              title: mod?.title ?? id,
+              calledBy: project.agents.filter((a) => composedAgents[a]?.subagents?.includes(id)),
+            };
+          },
         ),
         installModules: project.install.map((id) => {
           const mod = moduleRegistry[id];
