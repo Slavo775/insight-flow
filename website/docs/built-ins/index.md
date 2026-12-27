@@ -32,8 +32,10 @@ wins — please open an issue.
   handover modules.
 - **[Default agents](./default-agents.md)** — the 10 composed agents, each with
   its one-line role and the exact list of module ids it composes.
-- **[Default flow](./default-flow.md)** — the `default` project: its agents,
-  edges, statuses, entry agents, and install list.
+- **[Default flow](./default-flow.md)** — the step-by-step `default` project: its
+  agents, edges, statuses, entry agents, and install list.
+- **[Delivery team](../flow/delivery.md)** — the `delivery` project that new projects
+  start with: its commands, roles and statuses.
 - **[Master hub](./master-server.md)** — the single-origin, installable PWA hub
   that switches between all your projects: reverse-proxy `/project/<id>/`,
   running/stopped switcher, New-project modal, persistent `hub.json` registry,

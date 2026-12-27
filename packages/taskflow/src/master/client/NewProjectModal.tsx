@@ -215,20 +215,17 @@ function GitOption({
   onChange,
   label,
   hint,
+  name = "np-gitignore",
 }: {
   checked: boolean;
   onChange: () => void;
   label: string;
   hint?: string;
+  name?: string;
 }) {
   return (
     <FeatureCard $checked={checked} $disabled={false}>
-      <HiddenCheckbox
-        type="radio"
-        name="np-gitignore"
-        checked={checked}
-        onChange={() => onChange()}
-      />
+      <HiddenCheckbox type="radio" name={name} checked={checked} onChange={() => onChange()} />
       <RadioDot $checked={checked} aria-hidden="true">
         {checked ? <CheckGlyph /> : null}
       </RadioDot>
@@ -326,6 +323,7 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [lifecycle, setLifecycle] = useState(true);
   const [activity, setActivity] = useState(false);
+  const [flow, setFlow] = useState<"delivery" | "default">("delivery");
   const [composer, setComposer] = useState(false);
   const [registerHub, setRegisterHub] = useState(true);
   const [editor, setEditor] = useState<Editor>("claude");
@@ -386,6 +384,7 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
       activity: cursorOnly ? false : activity,
       registerHub,
       editor,
+      flow: cursorOnly ? "default" : flow,
       installFlows: !cursorOnly && composer ? ["composer-authoring"] : [],
       gitIgnore: hasGit ? gitIgnore : undefined,
     }).then(
@@ -453,12 +452,14 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
       <Field>
         <FieldLabel as="div">Init location</FieldLabel>
         <GitOption
+          name="np-location"
           checked={location === "in-folder"}
           onChange={() => setLocation("in-folder")}
           label="Use the selected folder"
           hint={dir ? `init into ${baseName(dir)}/` : "init in place"}
         />
         <GitOption
+          name="np-location"
           checked={location === "subfolder"}
           onChange={() => setLocation("subfolder")}
           label="Create a new subfolder"
@@ -480,6 +481,26 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
           onChange={(e) => setName(e.target.value)}
         />
       </Field>
+
+      {!cursorOnly ? (
+        <Field>
+          <FieldLabel as="div">Flow</FieldLabel>
+          <GitOption
+            name="np-flow"
+            checked={flow === "delivery"}
+            onChange={() => setFlow("delivery")}
+            label="Delivery team"
+            hint="/task-leader runs Designer, Developer, Tester, Reviewer and Documenter; you say yes to the merge"
+          />
+          <GitOption
+            name="np-flow"
+            checked={flow === "default"}
+            onChange={() => setFlow("default")}
+            label="Step by step"
+            hint="you run each command: /task-analyze, /taskmaster, /task-implement, /task-review"
+          />
+        </Field>
+      ) : null}
 
       <Field>
         <FieldLabel as="div">Install</FieldLabel>
@@ -530,9 +551,7 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
       {hasGit ? (
         <Field>
           <FieldLabel as="div">Git ignore</FieldLabel>
-          <PathLine>
-            This folder is a git repo. Hide the new project&apos;s files from it?
-          </PathLine>
+          <PathLine>This folder is a git repo. Hide the new project&apos;s files from it?</PathLine>
           <GitOption
             checked={gitIgnore === "shared"}
             onChange={() => setGitIgnore("shared")}

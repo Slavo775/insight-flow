@@ -17,6 +17,39 @@ Copy any prompt below and paste it into Gemini (or any multimodal LLM) — each 
 
 ## Diagram 1 — Agent Lifecycle & Roles
 
+insight-flow ships two flows for everyday work: the Delivery team (`delivery`, new projects start with it) and Step by step (`default`).
+
+### 1a — Delivery team
+
+```mermaid
+flowchart LR
+  owner([Owner]) -->|"/task-leader"| leader
+  leader[Leader<br/>was it solved before, brief, routing]
+  leader -->|in-design| designer[Designer]
+  leader -->|in-development| developer[Developer]
+  designer -->|DONE| tester
+  developer -->|DONE| tester[Tester]
+  developer -->|NEEDS_DESIGN| designer
+  tester -->|PASS| reviewer[Reviewer]
+  tester -->|"FAIL: changes-requested"| leader
+  reviewer -->|APPROVE| documenter[Documenter]
+  reviewer -->|"REJECTED: changes-requested"| leader
+  documenter -->|DONE| ready{Definition<br/>of done}
+  ready -->|ready-to-merge| release[Release master]
+  leader -.->|"needs-decision, third failed round"| owner
+  release -->|a check failed: merge-blocked| leader
+  release -->|asks for one yes| owner
+  release -->|merged| done((done))
+```
+
+- The Leader calls the Designer, Developer, Tester, Reviewer and Documenter as subagents (`team-*`), one at a time. Each ends with a `RESULT:` line, and the Leader routes on it. The arrows between roles go through the Leader.
+- `/task-release-master`, `/task-designer` and `/task-reviewer` can also be called by the owner directly.
+- Every role reads `.claude/skills/delivery-rules/SKILL.md` first. The project's own `CLAUDE.md` and `rules/` win over it.
+- The task lives in Tasks (a task store shared by all projects) when its tools are connected, otherwise in insight-flow's tracker with the statuses in the picture.
+- Sources: `src/agents/project/delivery.json`, `src/agents/modules/roles/delivery.json`, `src/agents/modules/integrations/delivery-subagents.json`.
+
+### 1b — Step by step
+
 ```
 Generate a Mermaid flowchart diagram titled "insight-flow: Agent Lifecycle & Roles".
 
@@ -301,7 +334,8 @@ FLOW DEFINITION
     - Nodes = agents (lifecycle steps) plus terminal "done" nodes.
     - Edges = relationships between nodes: a status transition or a handover, each with a trigger.
     - A flow declares its own status set (per-flow custom states are allowed).
-  A project can define multiple named flows; one is the binding default (set-default-flow).
+  A project can define multiple named flows; one is the flow in use (use-flow installs it and makes it the binding default; set-default-flow only binds).
+    - A status can name who works in it (`by`): an agent of the flow, or a subagent that its agents call.
 
 FLOW EDITOR (dashboard)
   - Draggable nodes with persisted layout; connectable input (left) / output (right) ports.
@@ -313,8 +347,13 @@ FLOW BINDING
   - Each task carries Task.flowId; a type→flow map decides which flow a new task binds to on creation.
   - set-flow reassigns a task's flow (ready-only). The main/starter agent stamps flow identity on create.
 
+FLOW CHAINS
+  - A chain (insightFlow/chains/*.json) links whole flows: a terminal status of one flow leads to the next flow, at "ready".
+  - A task may carry Task.chainId. chain-advance moves it on, keeps its folder and history, and names the next flow's entry command.
+
 EVERYTHING READS THE FLOW (fan-out)
-  - Kanban columns render from the bound flow's status set.
+  - Kanban columns render from the status sets of the flows in use: the project's own and those of its tasks.
+  - The flow map draws agents, their subagents and terminal nodes, and marks who has a task.
   - Status badges (colors/titles) and status pickers read the flow's transition graph.
   - The generic, flow-validated status setter rejects transitions not allowed by the flow.
   - Agent role prompts emit status via the flow; next-step suggestions come from the flow's edges.

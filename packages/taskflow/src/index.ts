@@ -77,6 +77,7 @@ export type { FlowEdge, NextStep, FlowStateDef, AgentHandover } from "./core/flo
 // (TaskStatus the type already exports from core/types; only the const here.)
 export { TASK_STATUSES } from "./core/statuses.js";
 export {
+  boardColumns,
   buildColumns,
   orphanStatuses,
   isCanonicalStatus,
@@ -107,6 +108,7 @@ export {
   mergedModuleRegistry,
   mergedComposedAgents,
   mergedProjects,
+  mergedChains,
   userSpaceRoot,
   UserRegistryError,
   CUSTOM_ID_PREFIX,
@@ -157,9 +159,19 @@ export {
   AgentModuleSchema,
   ComposedAgentSchema,
   ProjectSchema,
+  ChainSchema,
+  ChainLinkSchema,
   deriveCommandName,
   RESERVED_COMMAND_NAMES,
 } from "./core/schema/index.js";
+export type { Chain, ChainLink } from "./core/schema/index.js";
+export {
+  chainLinksFrom,
+  chainEntryCommand,
+  chainReferenceError,
+  isTerminalOf,
+} from "./core/chain.js";
+export type { ChainFlow } from "./core/chain.js";
 export {
   composeAgent,
   composeAgentById,
@@ -199,6 +211,8 @@ export type { InstallTarget, TargetKind, InstallStep } from "./agents/flow-insta
 export { validateReferences } from "./dashboard/server/custom-defs.js";
 export {
   DEFAULT_PROJECT,
+  DELIVERY_PROJECT,
+  NEW_PROJECT_FLOW,
   AUTHORING_PROJECT,
   BUILTIN_PROJECTS,
   projectBucketId,

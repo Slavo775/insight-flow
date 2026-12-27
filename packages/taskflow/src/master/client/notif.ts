@@ -26,6 +26,10 @@ export const WATCHED_STATUSES = [
   "merged",
   "changes-requested",
   "changes-implemented",
+  // The Delivery flow: the three statuses that wait for the owner.
+  "needs-decision",
+  "ready-to-merge",
+  "merge-blocked",
   "done",
 ] as const;
 

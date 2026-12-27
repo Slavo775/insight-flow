@@ -1,12 +1,12 @@
 ---
 title: Transitions & agents
 sidebar_label: Transitions & agents
-sidebar_position: 3
+sidebar_position: 4
 ---
 
 # Transitions & agents
 
-Each transition in the default flow is a **handover**: one agent finishes, sets a
+Each transition in the step-by-step flow (`default`) is a **handover**: one agent finishes, sets a
 status, and the next agent picks the task up. The table below is the full set of
 handovers defined in `packages/taskflow/src/agents/project/default.json`.
 

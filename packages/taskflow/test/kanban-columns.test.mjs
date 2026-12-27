@@ -5,10 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  boardColumns,
   buildColumns,
   orphanStatuses,
   CANONICAL_COLUMNS,
   DEFAULT_PROJECT,
+  DELIVERY_PROJECT,
   TASK_STATUSES,
 } from "../dist/index.js";
 
@@ -55,4 +57,27 @@ test("N129: orphan statuses (matched by no column) are reported in order, dedupe
   const cols = buildColumns([DEFAULT_PROJECT]);
   const orphans = orphanStatuses(["in-progress", "weird", "merged", "weird", "lost"], cols);
   assert.deepEqual(orphans, ["weird", "lost"]);
+});
+
+test("the board shows the flows in use, not every flow that ships", () => {
+  const flows = [{ ...DELIVERY_PROJECT }, { ...DEFAULT_PROJECT, current: true }];
+  assert.deepEqual(
+    boardColumns(flows, []),
+    CANONICAL_COLUMNS,
+    "a step-by-step project is as before",
+  );
+
+  const team = [{ ...DELIVERY_PROJECT, current: true }, { ...DEFAULT_PROJECT }];
+  const cols = boardColumns(team, [{ status: "merged", flowId: "default" }]);
+  assert.deepEqual(
+    cols.map((c) => c.key),
+    DELIVERY_PROJECT.statuses.map((s) => s.id),
+    "one flow: its statuses in its order",
+  );
+  assert.deepEqual(orphanStatuses(["merged", "done", "in-testing"], cols), []);
+
+  // An open task of the old flow brings its columns back until it is finished.
+  const both = boardColumns(team, [{ status: "reviewing", flowId: "default" }]);
+  assert.deepEqual(both.slice(0, 6), CANONICAL_COLUMNS);
+  assert.ok(both.some((c) => c.key === "in-testing"));
 });

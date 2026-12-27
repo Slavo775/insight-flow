@@ -6,7 +6,7 @@
 
 > A workbench for AI-assisted task lifecycle management — CLI plus a live React dashboard.
 
-insight-flow gives your AI coding agents a structured task lifecycle. It plugs into Claude Code (and Cursor) as slash commands that drive each task from **spec → implement → review → fix → ship**, tracks the state in sharded JSON files on disk, and serves a live **React + Vite** dashboard that visualizes the pipeline, the lifecycle timeline, fix-loop hotspots, per-task review history, and your project's **flows**.
+insight-flow gives your AI coding agents a structured task lifecycle. It plugs into Claude Code as a small team: a **Leader** takes a task from your first words to _ready to merge_ and runs a Designer, Developer, Tester, Reviewer and Documenter, and a **Release master** merges it after your yes. If you would rather run every step yourself, with Claude Code or Cursor, there are slash commands for that too. insight-flow tracks the state in sharded JSON files on disk, and serves a live **React + Vite** dashboard that visualizes the pipeline, the lifecycle timeline, fix-loop hotspots, per-task review history, and your project's **flows**.
 
 **📖 [Full documentation →](https://slavo775.github.io/insight-flow/)**
 
@@ -30,8 +30,11 @@ npx insight-flow        # launch dashboard
 Run this inside your project root (the directory that contains your code):
 
 ```bash
-insight-flow init
+insight-flow init                  # the Delivery team
+insight-flow init --flow default   # step by step: one command for each step
 ```
+
+A project that was initialized before keeps the flow it has. Switch it on the flow's page in the dashboard (**Use in this project**) or with `insight-flow use-flow <id>`.
 
 Add `--examples` to get commented config examples in `taskflow.config.json`. New projects have the **activity engine on by default**.
 
@@ -47,13 +50,13 @@ insight-flow scaffolds the same agent skills for one or more editors. By default
 
 ```bash
 insight-flow init --editor claude   # Claude Code only — .claude/commands/*.md + CLAUDE.md
-insight-flow init --editor cursor   # Cursor only — .cursor/skills/<name>/SKILL.md + AGENTS.md
+insight-flow init --editor cursor   # Cursor only — .cursor/skills/<name>/SKILL.md + AGENTS.md, step by step
 insight-flow init --editor all      # both
 ```
 
 For **Cursor**, each skill is written as `.cursor/skills/<name>/SKILL.md` (invokable as `/<name>` in Cursor's agent chat) and the insight-flow context block is written to the root `AGENTS.md` — the cross-agent rules file Cursor reads. The skill prompts come from the same canonical source as the Claude commands. `--editor cursor` also installs `.cursor/hooks.json` + thin hook scripts so Cursor's lifecycle events (`stop`, `preToolUse`, …) stream into the dashboard — tagged with a `cursor` provider badge — and fire the same OS/browser notifications as Claude. **Done** uses `POST /api/agent-done` (direct browser toast). **Permission required** uses `POST /api/agent-permission` (same pattern) when approval gates fire on `beforeShellExecution` (sensitive shell, e.g. `git push`), `preToolUse` (Shell-like tools), or `beforeMCPExecution` (all MCP). Gates return `{"permission":"ask"}` — never auto-deny. Caveats: Cursor cloud agents don't fire session/prompt-lifecycle hooks (live feed is partial there); Cursor has no native `PermissionRequest` event (unlike Claude), so matchers are insight-flow-defined and tunable in `.cursor/hooks/insight-flow-approval.sh`.
 
-Re-running `init` on an existing project is safe — it skips files that already exist, updates the `insight-flow` section of `CLAUDE.md` / `AGENTS.md`, and always regenerates `AGENT_ENFORCEMENT.md` from the current config.
+Re-running `init` on an existing project is safe — it skips files that already exist (except insight-flow's own old command stubs, which it upgrades; customised command files it keeps are listed), updates the `insight-flow` section of `CLAUDE.md` / `AGENTS.md`, and always regenerates `AGENT_ENFORCEMENT.md` from the current config.
 
 ### 3. What init creates
 
@@ -62,16 +65,10 @@ Re-running `init` on an existing project is safe — it skips files that already
 | `taskflow.config.json` | Project config (port, activity engine, agent permissions, …) |
 | `insightFlow/workTasks/master.json` | Task metadata + shard index |
 | `insightFlow/workTasks/tasks-N00-N09.json` | First task shard |
-| `.claude/commands/task-analyze.md` | `/task-analyze` slash command (pre-taskmaster strategist) |
-| `.claude/commands/taskmaster.md` | `/taskmaster` slash command |
-| `.claude/commands/task-implement.md` | `/task-implement` slash command |
-| `.claude/commands/task-review.md` | `/task-review` slash command |
-| `.claude/commands/task-review-fix.md` | `/task-review-fix` slash command |
-| `.claude/commands/task-human-review.md` | `/task-human-review` slash command |
-| `.claude/commands/task-git.md` | `/task-git` slash command |
-| `.claude/commands/task-incident.md` | `/task-incident` slash command |
-| `.claude/commands/task-request-changes.md` | `/task-request-changes` slash command |
-| `.claude/commands/taskmaster-change.md` | `/taskmaster-change` slash command |
+| `.claude/commands/task-leader.md`, `task-release-master.md`, `task-designer.md`, `task-reviewer.md` | The commands of the Delivery team |
+| `.claude/agents/team-*.md` | Its roles: Designer, Developer, Tester, Reviewer, Documenter |
+| `.claude/skills/delivery-rules/SKILL.md` | The rules that every role reads first |
+| `.claude/commands/task-analyze.md`, `taskmaster.md`, `task-implement.md`, … | With `--flow default` instead of the three rows above: one command for each step ([list](#slash-commands-claude-code)) |
 | `.claude/roles/` | Role spec markdown templates (source of truth for each skill) |
 | `AGENT_ENFORCEMENT.md` | Agent enforcement rules (git permissions, task-file mutation guard) — always regenerated from config |
 | `CLAUDE.md` | Created or updated with insight-flow context block |
@@ -88,13 +85,15 @@ The table above shows the **Claude Code** layout. With `--editor cursor`, init i
 
 Open Claude Code (or restart it if it was already running) in the project root. The slash commands from `.claude/commands/` are loaded automatically — you should see them in `/` autocomplete.
 
-Verify by typing `/taskmaster` — it should launch the task creation flow.
+Verify by typing `/task-leader` — without a task it tells you how things are in the project.
 
 If you added hooks and Claude Code was already open, **restart the session** for hooks to take effect (`/exit` then reopen).
 
 ### 5. Configure for your stack
 
-insight-flow ships zero technology assumptions.
+insight-flow ships zero technology assumptions. The Delivery team takes everything it needs from the project's own `CLAUDE.md` and `rules/`: which checks must pass, how to run the product, how you merge. Write it there.
+
+For the step-by-step commands there is one more way:
 
 > **`agents.extend` is deprecated** (removed in a future release). It still works for now, but prefer authoring a custom flow/agent (see the composer authoring flow) over `agents.extend` for new projects.
 
@@ -118,14 +117,16 @@ See [Extending built-in agents](#extending-built-in-agents) for the full list of
 ### 6. Create your first task and launch the dashboard
 
 ```bash
-# Create a task
-insight-flow create --title "Add auth to dashboard" --type feat --priority high --tags web,auth
-
-# Launch the dashboard
 insight-flow            # opens http://localhost:6006
 ```
 
-From here, use slash commands in Claude Code to drive the full lifecycle: `/taskmaster` → `/task-implement` → `/task-review` → `/task-git`.
+In Claude Code, say what you want:
+
+```
+/task-leader Orders can be exported to CSV
+```
+
+The Leader finds out whether it was solved before, asks what is open, writes the task and runs the team. When it is ready to merge, `/task-release-master` checks it once more, asks for your yes and merges it. With the step-by-step flow you drive it yourself: `/taskmaster` → `/task-implement` → `/task-review` → `/task-git`.
 
 ## How it works
 
@@ -181,7 +182,7 @@ insight-flow list [--status ready]              # List tasks (optionally filtere
 insight-flow stats                              # Aggregate stats
 
 # Task lifecycle
-insight-flow create --title "..." --type feat|fix|rework [--priority high] [--tags a,b]
+insight-flow create --title "..." --type feat|fix|rework [--priority high] [--tags a,b] [--chain <chainId>]
 insight-flow status --id N00 --status <status> [--by agent-name]
 
 insight-flow implement-start --id N00
@@ -204,6 +205,10 @@ insight-flow mr-update --id N00 --url "https://..."
 insight-flow merge --id N00
 insight-flow done --id N00
 
+# Flow chains (flow → flow, see "Flow chains" below)
+insight-flow set-chain --id N00 --chain <chainId|none>   # bind/clear (ready-only); a task whose flow is not in the chain moves to the chain's first flow
+insight-flow chain-advance --id N00 [--to <flowId>] [--by <agent>]   # at a terminal: next flow, status ready
+
 # Incidents
 insight-flow incident-create --id N03 --title "..." --severity critical|high|medium|low
 insight-flow incident-status --id N03 --incident INC-001 --status investigating|production-fix|verified|closed
@@ -215,6 +220,7 @@ insight-flow migrate                            # Migrate from a legacy tracker.
 insight-flow migrate-layout [--dry-run] [--fix-strays]  # Move workTasks/ + .events into the consolidated insightFlow/ root (idempotent)
 insight-flow migrate-reviews                    # Split inline reviews/incidents into per-task side files (run once after upgrade)
 insight-flow migrate-hooks [--bin <path>]       # Refresh hook scripts after upgrading the package (idempotent)
+insight-flow trust-hooks [--yes] [--force]      # Review & approve this project's events.hooks; --yes approves, --force re-reviews
 insight-flow prompt-build                       # Preview AGENT_ENFORCEMENT.md block (dry run)
 insight-flow prompt-build --apply               # Write AGENT_ENFORCEMENT.md + patch role files
 insight-flow update                             # Update the global install (npm i -g insight-flow@latest), then list hub projects to bump
@@ -314,7 +320,7 @@ The block below shows every supported key with its default. Strip the `//` comme
   "observability": {
     "langfuse": {
       "enabled": false,            // master switch — absent/false = no-op, SDK never loaded
-      "host": "http://localhost:3000", // self-hosted or cloud Langfuse base URL
+      "host": "http://localhost:3000", // used ONLY if both keys below are also set here; with env keys, set LANGFUSE_HOST
       "publicKey": "pk-lf-...",    // prefer env LANGFUSE_PUBLIC_KEY (never commit keys)
       "secretKey": "sk-lf-..."     // prefer env LANGFUSE_SECRET_KEY (never commit keys)
     }
@@ -335,11 +341,13 @@ The block below shows every supported key with its default. Strip the `//` comme
 
 | Key | Default | Purpose |
 |-----|---------|---------|
-| `workDir` | `"workTasks"` | Directory (relative to project root) where task JSON shards live. |
+| `workDir` | `"workTasks"` | Directory (relative to project root) where task JSON shards live. Must stay inside the project. |
 | `shardSize` | `10` | Tasks per shard file. Affects new shard rollovers only, not existing files. |
 | `projectName` | inferred from `package.json` | Shown in the dashboard header. |
-| `rolesDir` | `".claude/roles"` | Where role spec markdown templates are copied on `init`. |
+| `rolesDir` | `".claude/roles"` | Where role spec markdown templates are copied on `init`. Must stay inside the project. |
 | `server.port` | `6006` | HTTP/WebSocket port the dashboard listens on. |
+
+`workDir`, `rolesDir`, and `activityEngine.logFile` must resolve inside the project root. A value that points outside — an absolute path elsewhere, a `../` path, or a path that leaves the project through a symlink — makes `init` and every command that loads the config stop with an error. This keeps a cloned repo's config from making insight-flow write files outside the repo.
 
 ### Activity engine
 
@@ -348,7 +356,7 @@ Controls the live activity panel in the dashboard. The panel shows what Claude C
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `activityEngine.enabled` | `true` | Enable the activity panel. Set to `false` to hide it entirely. |
-| `activityEngine.logFile` | `".taskflow-activity.jsonl"` | Ephemeral JSONL log written by the PostToolUse hook. Gitignored automatically. |
+| `activityEngine.logFile` | `".taskflow-activity.jsonl"` | Ephemeral JSONL log written by the PostToolUse hook. Gitignored automatically. Must stay inside the project. |
 | `activityEngine.maxEvents` | `200` | Ring-buffer size for the in-memory activity feed. Older events are dropped. |
 | `activityEngine.phaseMarkers` | `true` | Emit phase-boundary events (`edit-start`, `edit-end`, `review-start`, etc.) into the feed. |
 | `activityEngine.hookEnrichment` | `true` | Enrich events with tool name and file context from Claude Code hook payloads. |
@@ -369,7 +377,7 @@ Off by default. When enabled, insight-flow exports its existing lifecycle signal
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `observability.langfuse.enabled` | `false` | Master switch. When absent or `false` the exporter is a no-op and the Langfuse SDK is **never imported** — non-users pay nothing. |
-| `observability.langfuse.host` | env `LANGFUSE_HOST` | Base URL of your Langfuse instance (self-hosted or cloud). |
+| `observability.langfuse.host` | env `LANGFUSE_HOST` | Base URL of your Langfuse instance (self-hosted or cloud). Used **only** when `publicKey` and `secretKey` are also set in config. |
 | `observability.langfuse.publicKey` | env `LANGFUSE_PUBLIC_KEY` | Public API key. **Prefer the env var** — never commit keys. |
 | `observability.langfuse.secretKey` | env `LANGFUSE_SECRET_KEY` | Secret API key. **Prefer the env var** — never commit keys. |
 
@@ -382,7 +390,8 @@ npm install langfuse        # or: pnpm add langfuse
 Notes:
 
 - **Lazy + fail-open.** The SDK is dynamically imported only when enabled and credentialed. If it isn't installed, or a key is missing, or an export call fails, insight-flow logs a single warning and continues — the task lifecycle is never blocked.
-- **Credentials resolve config-first, then env** (`LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST`). Keep keys in the environment, not in committed config.
+- **Keys resolve config-first, then env** (`LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`). Keep keys in the environment, not in committed config.
+- **The host follows the keys.** The config `host` is used only when both keys are also in config. Otherwise it is ignored, and the host comes from `LANGFUSE_HOST` (then `LANGFUSE_BASEURL`) or the SDK default. This stops a cloned repo from sending your env keys to a host it chose. Self-hosting with keys in env? Set `LANGFUSE_HOST` in env.
 - Wired from the lifecycle commands (`implement-end`, `review-end`, `fix-end`, `change-end`, `merge`, `done`) and from the dashboard's `/log/events` ingestion. Traces upsert by task id, so re-exporting at each boundary refines a single trace rather than duplicating it.
 
 The N157 exporter above traces the **task lifecycle**. To instrument **your application's own LLM calls** with Langfuse, use the official, self-updating Langfuse Claude Code plugin (`/plugin marketplace add langfuse/skills` → `/plugin install langfuse`). insight-flow ships a small opt-in pointer skill module — `langfuse/setup-skill` (installs as the `langfuse-setup` skill) — that documents both halves. It lives in the module registry but is **not** in any default flow, so it never installs automatically; add it to a flow when you want it.
@@ -470,7 +479,16 @@ When the panel is enabled but the hook is missing, the dashboard renders a clear
 
 ## Slash commands (Claude Code)
 
-`insight-flow init` writes ten slash commands to `.claude/commands/`:
+The **Delivery team** (new projects):
+
+| Command | Purpose |
+| --- | --- |
+| `/task-leader` | Take a new task or go on with one; without a task, say how things are and what is next |
+| `/task-release-master` | Check a finished task on its newest commit, ask for your yes, merge it |
+| `/task-designer` | Run the Designer alone, for a change that is only about the look |
+| `/task-reviewer` | Review any pull request and leave a verdict on it |
+
+**Step by step** (`insight-flow init --flow default` or `insight-flow use-flow default`):
 
 | Command                 | Purpose                                                |
 | ----------------------- | ------------------------------------------------------ |
@@ -601,7 +619,7 @@ These keys are only needed for the multi-project overview feature. See [Multi-pr
 
 | Key | Default | Purpose |
 |-----|---------|---------|
-| `master.url` | `undefined` | URL of the master server this project reports to (e.g. `"http://localhost:6100"`). |
+| `master.url` | `undefined` | URL of the master server this project reports to (e.g. `"http://localhost:6100"`). Must be a valid `http://` or `https://` URL, or the CLI stops with an error. The master must run on the same machine (see [Remote master](#remote-master-not-supported)). |
 | `master.port` | `6100` | Port the master server listens on when started locally. |
 | `master.standalone` | `false` | Run this project's server as the master (single-project mode with master features). |
 | `master.startMasterLocally` | `false` | Auto-start the master server process when the project dashboard launches. |
@@ -628,9 +646,15 @@ Example — run a script when any task starts and send a desktop notification wh
 }
 ```
 
+Because these are arbitrary shell commands committed with the repo, they will **not fire** until a human reviews and approves them with `insight-flow trust-hooks --yes`. Any edit to `events.hooks` invalidates the approval and must be re-approved. Approval is stored per user (`~/.insight-flow/trusted-hooks.json`), so each teammate and CI machine approves once. Until approved, insight-flow skips the commands and prints a stderr notice.
+
 ### Project layer (agents · flow · install)
 
 `src/agents/project/default.json` is the atomic-design top tier: which agents the project uses, how work flows between them (edges triggered by real task statuses — validated, so a status rename fails tests instead of silently outdating the diagram), and what gets installed globally (module/bundle ids, e.g. the `activity` telemetry bundle). Browse it at `/project` in the dashboard. **Descriptive for now**: the flow visualizes the lifecycle; behavior is still enforced by the status machine, the `next*` pickers, and the role prompts. A later iteration flips it prescriptive.
+
+### Flow chains
+
+A chain (`insightFlow/chains/<name>.json`) links existing flows so one task can go through several of them: `{ id: "custom:…", title, flows: [entry, …], links: [{ from, on, to, mode?, when? }] }`. A link leaves a **terminal** status `on` of flow `from` and enters flow `to` at `ready`; `mode` is `gated` (default) or `auto`, like agent handovers; the optional `when` is one line (≤200 chars, no control characters). Flows are not modified, so one flow can be reused in many chains. Bind with `create --chain` / `set-chain` (a chained task's `set-flow` stays inside its chain); when a chained task reaches a linked terminal, the CLI prints `chain next:` lines on stderr and `chain-advance` moves the task (folder and history kept). Chains are read/written over `/api/chains`. See the docs page *CLI → Git & Flow → Chains*.
 
 ### Integration artifacts (composer modules)
 
@@ -640,7 +664,7 @@ Composed agents can contribute more than prompt text: `mcp-server`, `hook`, and 
 
 ### Composer MCP
 
-**The composer MCP server is how an AI assistant helps you set up and customize insight-flow itself** — building and wiring your modules, agents, and flows by asking in plain language instead of clicking through the dashboard. `insight-flow mcp` runs it over stdio, exposing the module/agent/flow registry as [Model Context Protocol](https://modelcontextprotocol.io) tools (`list`, `get`, `create_*`, `update_*`, `install`, `uninstall`, `delete`), so an MCP client like Claude Code can manage your composer definitions programmatically with the same validation, locked/eject tiers, and reference-safe install/uninstall as the dashboard. Register it in `.mcp.json`:
+**The composer MCP server is how an AI assistant helps you set up and customize insight-flow itself** — building and wiring your modules, agents, and flows by asking in plain language instead of clicking through the dashboard. `insight-flow mcp` runs it over stdio, exposing the module/agent/flow/chain registry as [Model Context Protocol](https://modelcontextprotocol.io) tools (`list`, `get`, `describe`, `create_*`, `update_*`, `install`, `uninstall`, `delete`; chains have no install step), so an MCP client like Claude Code can manage your composer definitions programmatically with the same validation, locked/eject tiers, and reference-safe install/uninstall as the dashboard. Register it in `.mcp.json`:
 
 ```jsonc
 {
@@ -650,7 +674,7 @@ Composed agents can contribute more than prompt text: `mcp-server`, `hook`, and 
 }
 ```
 
-The built-in `mcp-composer` module writes exactly that entry — install it (or add it to a flow's `install` list) instead of hand-editing `.mcp.json`. Tools run autonomously; locked modules and the default flow are refused, and uninstall/delete stay reference-safe. Full tool reference: the [Composer MCP docs](https://slavo775.github.io/insight-flow/docs/composer-mcp/).
+The built-in `mcp-composer` module writes exactly that entry — install it (or add it to a flow's `install` list) instead of hand-editing `.mcp.json`. Most tools run without a per-call gate; `install` of a target that emits a hook or MCP server returns `{ needsConfirm, plan }` and writes nothing until it is called again with `confirm: true`. Locked modules and the default flow are refused, and uninstall/delete stay reference-safe. Full tool reference: the [Composer MCP docs](https://slavo775.github.io/insight-flow/docs/composer-mcp/).
 
 ### Finding MCP servers when authoring
 
@@ -944,14 +968,16 @@ open http://localhost:6100/overview
 open http://localhost:6006/overview
 ```
 
-### Remote master
+### Remote master (not supported)
 
-Set `startMasterLocally: false` in `taskflow.config.json` to point at a master running on another machine:
+A master on another machine does not work. The master binds `127.0.0.1` by default, and its `/api/register` endpoint accepts only loopback callers — even when `INSIGHT_FLOW_TRUSTED_HOSTS` is set. A dashboard on a different machine cannot register: it logs `Could not register with master at <url> — overview disabled`. Keep the master on the same machine as your projects.
+
+You can still set `startMasterLocally: false` and point `master.url` at a local master you start yourself (for example `insight-flow master --port 6200`):
 
 ```jsonc
 {
   "master": {
-    "url": "http://my-server:6100",
+    "url": "http://localhost:6200",
     "startMasterLocally": false
   }
 }

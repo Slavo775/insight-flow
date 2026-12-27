@@ -44,5 +44,9 @@
         "If the fix alters agent lifecycle, server federation, notifications, or the activity pipeline: update the relevant Gemini prompt in docs/architecture-diagrams.md."
       ]
     }
+  },
+  "flows": {
+    "defaultFlow": "delivery",
+    "byType": {}
   }
 }

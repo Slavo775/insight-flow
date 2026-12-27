@@ -26,6 +26,8 @@ export const StatusHistoryEntrySchema = z.object({
   status: z.string(),
   at: z.string(),
   by: z.string(),
+  // N267 — set on the entry written when a chain moves the task into a new flow.
+  flowId: z.string().optional(),
 });
 
 export const ReviewFixSchema = z.object({
@@ -133,6 +135,8 @@ export const TaskSchema = z.object({
   // N116 — the project flow that governs this task ("default" or "custom:<slug>").
   // Legacy tasks without it read back as "default" — zero behavior change.
   flowId: z.string().default("default"),
+  // N267 — the chain (flow-of-flows) this task follows; absent = no chain.
+  chainId: z.string().optional(),
 });
 
 export const ShardFileSchema = z.object({
@@ -341,7 +345,13 @@ export const AgentModuleSchema = z.discriminatedUnion("kind", [
   z.object({
     ...agentModuleBase,
     kind: z.literal("include"),
-    ref: z.string().min(1),
+    // N273 — a safe filename only (no path separators, no `..`): the ref becomes
+    // `@<ref>` in a prompt and is resolved against the roles dir, so an
+    // unrestricted string like `../../.env` could pull an arbitrary file into an
+    // agent prompt. Every shipped include is an `AGENT_*.md` basename.
+    ref: z
+      .string()
+      .regex(/^[A-Za-z0-9_.-]+\.md$/, "ref must be a plain *.md filename (no path separators)"),
   }),
   // MCP-server module: merged into the project's .mcp.json under
   // `mcpServers[name]`, deduped by name (same-name different-config errors).
@@ -587,11 +597,14 @@ export const ProjectStateSchema = z.object({
 // flow declares the canonical enum (TASK_STATUSES) verbatim, so its behavior is
 // byte-identical — this is data only; the engine still uses canonical literals
 // until N131. An empty `statuses` set falls back to the canonical universe.
+// `by` says who works on a task while it is there: an agent of the flow, or one of the
+// subagents that its agents call. The flow map draws it, and the task page shows it.
 export const FlowStatusSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   color: z.string().optional(),
   terminal: z.boolean().optional(),
+  by: z.string().min(1).optional(),
 });
 
 export const ProjectSchema = z
@@ -704,13 +717,84 @@ export const ProjectSchema = z
     });
   });
 
+// N267 — a chain: a flow-of-flows. Nodes are existing flow ids (unmodified, so
+// one flow can sit in many chains); a link leaves a TERMINAL status of flow
+// `from` and enters flow `to` at `ready`. `mode`/`when` mirror edge handovers
+// (N147/N189). Resolved at run time by the CLI (`chain-advance` + the status
+// writer's hint) — nothing is baked into prompts, so chains need no install.
+// Cross-registry checks (known flows, terminal `on`, entry agent on `to`) run
+// at load against the merged flows (`chainReferenceError`).
+export const ChainLinkSchema = z.object({
+  from: z.string().min(1),
+  on: z.string().min(1),
+  to: z.string().min(1),
+  mode: z.enum(["auto", "gated"]).default("gated"),
+  // Single line: the status writer prints it inside a `chain next:` line that
+  // agents read line by line — a line break (incl. U+2028/U+2029/NEL) or a
+  // control/format char (ANSI escapes, bidi overrides) could forge or hide text.
+  when: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine((s) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s), {
+      message: "when must be a single line without control characters",
+    })
+    .optional(),
+});
+
+export const ChainSchema = z
+  .object({
+    id: DefinitionIdSchema,
+    title: z.string().min(1).max(200),
+    description: z.string().max(2000).optional(),
+    // Ordered; flows[0] is the entry flow a newly bound task starts in.
+    flows: z.array(z.string().min(1)).min(1),
+    links: z.array(ChainLinkSchema).default([]),
+  })
+  .superRefine((chain, ctx) => {
+    const seen = new Set<string>();
+    chain.links.forEach((link, index) => {
+      for (const end of ["from", "to"] as const) {
+        if (!chain.flows.includes(link[end])) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["links", index, end],
+            message: `link ${end} '${link[end]}' is not one of the chain's flows`,
+          });
+        }
+      }
+      const key = `${link.from}|${link.on}|${link.to}`;
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["links", index],
+          message: `duplicate chain link ${link.from} (${link.on}) → ${link.to}`,
+        });
+      }
+      seen.add(key);
+    });
+  });
+export type ChainLink = z.infer<typeof ChainLinkSchema>;
+export type Chain = z.infer<typeof ChainSchema>;
+
 export class TaskflowValidationError extends Error {
   readonly file: string;
   readonly issuePath: string;
   readonly expected: string;
   readonly received: string;
 
-  constructor(file: string, error: ZodError) {
+  constructor(file: string, error: ZodError | string) {
+    // N274 — allow a plain message (non-Zod config checks, e.g. path confinement)
+    // so these surface as a clean `error: …` line via cli.ts, not a stack trace.
+    if (typeof error === "string") {
+      super(`Taskflow validation error in ${file}: ${error}`);
+      this.name = "TaskflowValidationError";
+      this.file = file;
+      this.issuePath = "(root)";
+      this.expected = "valid value";
+      this.received = "invalid";
+      return;
+    }
     const issue = error.issues[0];
     const issuePath = issue?.path.join(".") || "(root)";
     const expected = issue && "expected" in issue ? String(issue.expected) : "valid value";

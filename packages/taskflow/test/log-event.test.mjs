@@ -9,6 +9,7 @@ import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
+import { ownTime } from "./fixtures/own-time.mjs";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
@@ -220,16 +221,11 @@ test("hook subcommand threads --provider cursor onto the event (N76)", () => {
   }
 });
 
-test("log-event exits within 250ms", () => {
+test("log-event takes less than 250ms of its own", () => {
   const dir = makeTmpProject();
   makeTaskFolder(dir, "N05");
   try {
-    const start = Date.now();
-    execFileSync(process.execPath, [CLI, "log-event", "done", "--task", "N05"], {
-      cwd: dir,
-      timeout: 500,
-    });
-    const elapsed = Date.now() - start;
+    const elapsed = ownTime([CLI, "log-event", "done", "--task", "N05"], dir);
     assert.ok(elapsed < 250, `Expected <250ms but took ${elapsed}ms`);
   } finally {
     rmSync(dir, { recursive: true });

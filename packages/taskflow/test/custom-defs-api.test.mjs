@@ -5,8 +5,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, chmodSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -296,9 +296,12 @@ test("/api/agents exposes an agent's subagents", async () => {
 test("projects list and ?id= lookup", async () => {
   await withServer(async () => {
     let list = await (await api("/api/projects", "GET")).json();
-    // N194 — two built-in flows now ship: `default` + `composer-authoring`.
-    const builtinIds = list.projects.filter((p) => p.source === "builtin").map((p) => p.id).sort();
-    assert.deepEqual(builtinIds, ["composer-authoring", "default"]);
+    // The built-in flows: the Delivery team, the step-by-step `default`, composer authoring.
+    const builtinIds = list.projects
+      .filter((p) => p.source === "builtin")
+      .map((p) => p.id)
+      .sort();
+    assert.deepEqual(builtinIds, ["composer-authoring", "default", "delivery"]);
     assert.ok(list.projects.find((p) => p.id === "default" && p.source === "builtin"));
 
     const def = await (await api("/api/project", "GET")).json();
@@ -312,7 +315,7 @@ test("projects list and ?id= lookup", async () => {
     assert.equal((await api("/api/projects", "POST", dup)).status, 201);
 
     list = await (await api("/api/projects", "GET")).json();
-    assert.equal(list.projects.length, 3); // default + composer-authoring + custom:hotfix2
+    assert.equal(list.projects.length, 4); // the three built-in flows + custom:hotfix2
     const custom = list.projects.find((p) => p.id === "custom:hotfix2");
     assert.equal(custom.source, "custom");
     assert.equal(custom.flowCount, def.flow.length);
@@ -329,6 +332,19 @@ test("projects list and ?id= lookup", async () => {
     // default project lookup unchanged for N96/N104 consumers
     const defAgain = await (await api("/api/project", "GET")).json();
     assert.equal(defAgain.id, "default");
+  });
+});
+
+test("the page of a flow gets the roles that its agents call", async () => {
+  await withServer(async () => {
+    const delivery = await (await api("/api/project?id=delivery", "GET")).json();
+    assert.deepEqual(
+      delivery.team.map((x) => [x.id, x.calledBy]).sort(),
+      ["designer", "developer", "documenter", "reviewer", "tester"].map((r) => [
+        `delivery/${r}`,
+        ["leader"],
+      ]),
+    );
   });
 });
 
@@ -703,10 +719,7 @@ test("flow install plan lists artifacts from agents + install (deduped)", async 
       assert.match(s.target, /\.mcp\.json|\.claude\//);
     }
     // unknown flow → 404
-    assert.equal(
-      (await api("/api/install-plan?kind=flow&id=custom%3Aghost", "GET")).status,
-      404,
-    );
+    assert.equal((await api("/api/install-plan?kind=flow&id=custom%3Aghost", "GET")).status, 404);
   });
 });
 
@@ -733,5 +746,109 @@ test("flow install writes artifacts and is idempotent", async () => {
       (await api("/api/install", "POST", { kind: "flow", id: "custom:ghost" })).status,
       404,
     );
+  });
+});
+
+// N267 — chains over the same CRUD: create/list/delete, terminal-only links,
+// a chained flow can't be deleted or lose the terminal a chain links from.
+test("chains CRUD: validation, GET list, flow delete/edit guarded by chains", async () => {
+  await withServer(async (dir) => {
+    const BETA = {
+      id: "custom:beta",
+      title: "Beta",
+      agents: ["task-git"],
+      entryAgents: ["task-git"],
+      statuses: [
+        { id: "ready", title: "ready" },
+        { id: "deployed", title: "deployed", terminal: true },
+      ],
+      flow: [],
+      install: [],
+    };
+    const CHAIN = {
+      id: "custom:ship",
+      title: "Ship",
+      flows: ["default", "custom:beta"],
+      links: [{ from: "default", on: "merged", to: "custom:beta" }],
+    };
+    assert.equal((await api("/api/projects", "POST", BETA)).status, 201);
+
+    // non-terminal `on` → 400
+    let r = await api("/api/chains", "POST", {
+      ...CHAIN,
+      links: [{ from: "default", on: "ready", to: "custom:beta" }],
+    });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /not a terminal status/);
+
+    // valid → 201, file in user space, listed by GET
+    assert.equal((await api("/api/chains", "POST", CHAIN)).status, 201);
+    assert.ok(existsSync(join(dir, "insightFlow/chains/ship.json")));
+    const listed = await (await api("/api/chains", "GET")).json();
+    assert.deepEqual(
+      listed.chains.map((c) => [c.id, c.links[0].mode]),
+      [["custom:ship", "gated"]],
+    );
+
+    // duplicate id → 409
+    r = await api("/api/chains", "POST", CHAIN);
+    assert.equal(r.status, 409);
+    assert.match((await r.json()).error, /already exists/);
+
+    // dashboard flow picker keeps a chained task inside its chain → 400 outside-chain
+    const created = spawnSync(
+      process.execPath,
+      [CLI, "create", "--title", "T", "--chain", "custom:ship"],
+      { cwd: dir, env: { ...process.env, HOME: dir }, encoding: "utf-8" },
+    );
+    assert.equal(created.status, 0, created.stderr);
+    r = await api("/api/task-flow", "POST", { id: "N00", flow: "composer-authoring" });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "outside-chain");
+    r = await api("/api/task-flow", "POST", { id: "N00", flow: "custom:beta" });
+    assert.equal(r.status, 200);
+
+    // the chained flow: delete → 409, dropping its entry agent → 400
+    r = await api("/api/projects/custom:beta", "DELETE");
+    assert.equal(r.status, 409);
+    assert.deepEqual((await r.json()).referencedBy, ["custom:ship"]);
+    r = await api("/api/projects/custom:beta", "PUT", { ...BETA, entryAgents: [] });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /update breaks 'custom:ship'/);
+
+    // unwind
+    assert.equal((await api("/api/chains/custom:ship", "DELETE")).status, 200);
+    assert.equal((await api("/api/projects/custom:beta", "DELETE")).status, 200);
+  });
+});
+
+test("N284 (A63): invalid JSON → 400; a handler write failure → 500 (not conflated)", async () => {
+  await withServer(async (dir) => {
+    // Parse error → 400 "invalid JSON" (the parse half of the split).
+    const bad = await fetch(`http://127.0.0.1:${PORT}/api/modules`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{ not json",
+    });
+    assert.equal(bad.status, 400, "invalid JSON body → 400");
+    assert.match((await bad.json()).error, /invalid JSON/);
+
+    // Handler failure → 500 (NOT 400). Force an EACCES by making the user-space
+    // modules dir read-only, then creating a new module. Skipped when the write
+    // still succeeds (e.g. running as root, which bypasses perms).
+    assert.ok((await api("/api/modules", "POST", MODULE)).status < 300, "seed one module");
+    const modDir = resolve(dir, "insightFlow/modules");
+    chmodSync(modDir, 0o555);
+    try {
+      const r = await api("/api/modules", "POST", { ...MODULE, id: "custom:greeting2" });
+      if (r.status === 200) {
+        console.log("  (skipped 500 assertion — the read-only dir did not block the write)");
+      } else {
+        assert.equal(r.status, 500, "a write failure is a 500, not a 400");
+        assert.doesNotMatch((await r.json()).error, /invalid JSON/, "not reported as invalid JSON");
+      }
+    } finally {
+      chmodSync(modDir, 0o755); // restore so cleanup can remove the dir
+    }
   });
 });

@@ -7,7 +7,8 @@ sidebar_position: 4
 # Flows & the lifecycle
 
 A **flow** is the top tier of the model: it takes a set of [agents](./agents.md)
-and wires them into a lifecycle. Where an agent is a list of modules, a flow is a
+and wires them into a lifecycle (a [chain](../cli/git-and-flow.md#chains-flow--flow)
+can then link whole flows, without changing them). Where an agent is a list of modules, a flow is a
 project definition — validated by `ProjectSchema` in
 `packages/taskflow/src/core/schema/index.ts`. A flow has five parts:
 
@@ -32,8 +33,9 @@ An edge may also carry a `handover` (project-scoped) — see
 ## Statuses are the flow's own
 
 `statuses` is the flow's status universe — each entry has an `id` (the value a
-task stores in `Task.status`), a display `title`, an optional `color`, and an
-optional `terminal` flag for end states. The shipped default flow declares the
+task stores in `Task.status`), a display `title`, an optional `color`, an
+optional `terminal` flag for end states, and an optional `by`: the agent or subagent
+that works on a task in this status, which the map then marks. The shipped default flow declares the
 canonical status set verbatim, so its behavior is byte-identical to the built-in
 lifecycle. A flow that declares no statuses falls back to the canonical universe
 (back-compat for older custom flows). Flows may also declare `states` — display
@@ -48,7 +50,8 @@ binding is resolved at create time from the project's
 
 - `flows.byType[<task type>]` is checked first (e.g. route `fix` tasks to
   `custom:hotfix`),
-- otherwise `flows.defaultFlow` (which itself defaults to `"default"`),
+- otherwise `flows.defaultFlow` (which itself defaults to `"default"`; `init` writes
+  `"delivery"` into a new project),
 - an unknown mapped flow falls back to `"default"` (non-fatal).
 
 Invoking an `entryAgent` is the other way a task binds: a command-installed entry
@@ -57,10 +60,21 @@ to that agent's flow. Legacy tasks with no `flowId` read back as `"default"` —
 zero behavior change. Once bound, the flow's statuses and edges govern how that
 task travels.
 
+A task can also be bound to a [chain](../cli/git-and-flow.md#chains-flow--flow)
+of flows (N267) with `create --chain <id>`, or later with `set-chain` while it is
+`ready`. For a new task the full order is: `--flow` (must be one of the chain's
+flows) > the chain's first flow > `--agent` / entry agent > `flows.byType` >
+`flows.defaultFlow`. Later, at a linked terminal status, `chain-advance` changes
+`Task.flowId` to the next flow. Two optional fields record this:
+`Task.chainId` (absent = no chain, the old behaviour) and
+`statusHistory[].flowId` (set on the history entry `chain-advance` writes when
+the task enters a new flow).
+
 ## The default lifecycle
 
-The shipped flow (`packages/taskflow/src/agents/project/default.json`) is the
-canonical lifecycle — strategy → spec → implementation → a review loop → a human
+New projects start with the [Delivery team](../flow/delivery.md). The other shipped
+flow (`packages/taskflow/src/agents/project/default.json`) is the step-by-step
+lifecycle — strategy → spec → implementation → a review loop → a human
 gate, with change-request and incident side-flows. Its entry agents are
 `task-analyze` and `taskmaster`:
 

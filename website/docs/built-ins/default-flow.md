@@ -7,7 +7,8 @@ description: The default project flow — its agents, edges, statuses, entry age
 
 # Default flow
 
-The `default` project is the canonical task lifecycle insight-flow ships. It
+The `default` project is the step-by-step lifecycle insight-flow ships. New projects
+start with the [Delivery team](../flow/delivery.md) instead. It
 lives at `packages/taskflow/src/agents/project/default.json` and wires the
 [10 composed agents](./default-agents.md) into a graph. This page is the factual
 inventory of that file. For the prose walkthrough of the lifecycle — what each
@@ -16,7 +17,7 @@ status _means_ and how a task moves through it — read the
 
 ```text
 id:    "default"
-title: "insight-flow default project"
+title: "Step by step"
 ```
 
 ---

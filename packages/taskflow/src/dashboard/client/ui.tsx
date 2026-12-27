@@ -151,14 +151,18 @@ const StatsRow = styled.div`
 // N259 — "waiting for a review verdict": work is done, a review is the next step.
 // Tolerant named set — flows are custom and Task.status is a plain string, so match
 // the known review-pending statuses rather than a strict enum.
-const REVIEW_PENDING = ["implemented", "reviewing", "fixed"];
+const REVIEW_PENDING = ["implemented", "reviewing", "fixed", "in-testing", "in-review"];
+
+// Somebody is working on it: in the step-by-step flow and in the Delivery flow.
+const WORKING = [
+  ...["in-progress", "implementing", "changes-implementing"],
+  ...["in-design", "in-development", "changes-requested", "in-docs"],
+];
 
 export function Stats({ tasks }: { tasks: Task[] }) {
   const total = tasks.length;
   const completed = tasks.filter((t) => ["merged", "done"].includes(t.status)).length;
-  const active = tasks.filter((t) =>
-    ["in-progress", "implementing", "changes-implementing"].includes(t.status),
-  ).length;
+  const active = tasks.filter((t) => WORKING.includes(t.status)).length;
   // N259 — count TASKS awaiting review (was: sum of review-history entries).
   const reviews = tasks.filter((t) => REVIEW_PENDING.includes(t.status)).length;
   const cells: { value: number; label: string; tone: StatTone }[] = [

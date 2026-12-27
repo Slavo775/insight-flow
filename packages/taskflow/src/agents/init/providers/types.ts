@@ -1,4 +1,5 @@
 import type { TaskflowConfig, CustomAgent } from "../../../core/types.js";
+import type { Project } from "../../project.js";
 
 /**
  * One agent skill in its canonical ("claude") form. `body` is the exact text
@@ -22,6 +23,11 @@ export interface SkillDef {
    * config-driven custom agents set it true.
    */
   overwrite?: boolean;
+  /**
+   * The flow's own install writes this one into `.claude/commands/` and keeps track of
+   * it. The Claude provider only lists it. Other editors still need their file.
+   */
+  installed?: boolean;
 }
 
 /** Everything a provider needs to scaffold one editor. */
@@ -31,6 +37,10 @@ export interface ProviderContext {
   /** Built-in skills + any custom agents, already composed into canonical form. */
   skills: SkillDef[];
   customAgents: CustomAgent[];
+  /** Where progress is told. The console when left out. */
+  say?: (line: string) => void;
+  /** The flow the project works with. Without one, the step-by-step flow. */
+  flow?: Project;
   /** When true, overwrite existing provider files instead of skipping them. */
   force: boolean;
   /**

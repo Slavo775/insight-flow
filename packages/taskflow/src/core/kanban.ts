@@ -9,6 +9,8 @@ export interface FlowStatus {
   title: string;
   color?: string;
   terminal?: boolean;
+  /** Who works on a task while it is there: an agent of the flow or a subagent. */
+  by?: string;
 }
 
 export interface Column {
@@ -54,6 +56,39 @@ export function buildColumns(flows: { statuses?: FlowStatus[] }[]): Column[] {
       claimed.add(status.id);
       columns.push({ key: status.id, label: status.title, matches: [status.id] });
     }
+  }
+  return columns;
+}
+
+/** What the board needs to know about a flow. */
+export interface BoardFlow {
+  id: string;
+  statuses?: FlowStatus[];
+  /** The flow that new tasks are bound to. */
+  current?: boolean;
+}
+
+/**
+ * The columns for the flows that are in use: the one new tasks are bound to, and those of
+ * the tasks that are still open. When that is a single flow with statuses of its own, the
+ * board is that flow: its statuses in its order, with finished tasks of an earlier flow in
+ * the same last column. Flows that only come with the package add no empty columns.
+ */
+export function boardColumns(
+  flows: BoardFlow[],
+  tasks: { status: string; flowId?: string }[] = [],
+): Column[] {
+  const ended = new Set(CANONICAL_COLUMNS.find((c) => c.key === "merged")?.matches);
+  for (const f of flows) for (const s of f.statuses ?? []) if (s.terminal) ended.add(s.id);
+  const open = new Set(tasks.filter((t) => !ended.has(t.status)).map((t) => t.flowId ?? "default"));
+  const used = flows.filter((f) => f.current || open.has(f.id));
+  const own = used.length === 1 ? (used[0].statuses ?? []) : [];
+  if (!own.some((s) => !CANONICAL_STATUS_IDS.has(s.id))) return buildColumns(used);
+  const columns = own.map((s) => ({ key: s.id, label: s.title, matches: [s.id] }));
+  const last = own.findIndex((s) => s.terminal);
+  if (last >= 0) {
+    const taken = new Set(own.map((s) => s.id));
+    columns[last].matches.push(...["merged", "done"].filter((id) => !taken.has(id)));
   }
   return columns;
 }

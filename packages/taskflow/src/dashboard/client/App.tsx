@@ -65,7 +65,7 @@ function DashboardView() {
   const loadShard = useDashboardStore((s) => s.loadShard);
   const selectTask = useDashboardStore((s) => s.selectTask);
   // N129 — kanban columns derived from the flows' status sets (canonical fallback).
-  const columns = useFlowColumns();
+  const columns = useFlowColumns(tasks);
 
   const selected = useMemo(
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,

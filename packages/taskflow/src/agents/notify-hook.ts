@@ -36,7 +36,7 @@ STATUS=$(echo "$CURRENT" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
 
 # OS notification — only on statuses that indicate the agent completed meaningful work
 case "$STATUS" in
-  implemented|approved|fix-needed|fixed|merged|changes-implemented)
+  implemented|approved|fix-needed|fixed|merged|changes-implemented|needs-decision|ready-to-merge|merge-blocked)
     $IF_CMD notify "$TASK_ID $STATUS" 2>/dev/null || true
     ;;
 esac

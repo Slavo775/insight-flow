@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import styled from "styled-components";
 import { currentFlowNodes, suggestNextSteps } from "../../core/flow-status.js";
 import {
+  deriveCommandName,
   fetchProject,
   fetchProjects,
   setTaskFlow,
@@ -169,10 +170,10 @@ function NextStepChips({
             title="Copy slash command"
             onClick={(e) => {
               e.preventDefault();
-              void navigator.clipboard?.writeText(`/${s.agentId}`);
+              void navigator.clipboard?.writeText(`/${deriveCommandName(s.agentId)}`);
             }}
           >
-            /{s.agentId}
+            /{deriveCommandName(s.agentId)}
           </SlashCommand>
         </SuggestionChip>
       ))}
@@ -200,7 +201,7 @@ function TaskFlowPosition({ status, flowId }: { status: string; flowId: string }
   if (!project) return null;
   // N112 — custom states alias onto canonical statuses; the task's status is
   // always canonical, the flow's triggers may not be.
-  const current = currentFlowNodes(project.flow, status, project.states);
+  const current = currentFlowNodes(project.flow, status, project.states, project.statuses);
   const nextSteps = suggestNextSteps(project.flow, status, project.states);
 
   return (

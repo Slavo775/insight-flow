@@ -1,0 +1,70 @@
+[
+  {
+    "id": "leader",
+    "title": "Leader",
+    "description": "Start or continue any work: a task, a problem in words, or \"what is next?\". Runs the team from the first word to ready to merge.",
+    "command": {
+      "install": true
+    },
+    "modules": [
+      "leader/identity",
+      "delivery-board",
+      "leader/start",
+      "leader/intake",
+      "leader/routing",
+      "leader/overview",
+      "leader/upkeep",
+      "leader/report",
+      "leader/never",
+      "leader/handover-release-master"
+    ],
+    "subagents": [
+      "delivery/designer",
+      "delivery/developer",
+      "delivery/tester",
+      "delivery/reviewer",
+      "delivery/documenter"
+    ]
+  },
+  {
+    "id": "release-master",
+    "title": "Release master",
+    "description": "Merge a finished task: checks the definition of done again on the newest commit and asks you for one yes.",
+    "command": {
+      "install": true
+    },
+    "modules": [
+      "release-master/identity",
+      "delivery-board",
+      "release-master/workflow",
+      "release-master/never",
+      "release-master/handover-leader"
+    ]
+  },
+  {
+    "id": "designer",
+    "title": "Designer",
+    "description": "Work on the look of a screen directly, without the Leader.",
+    "command": {
+      "install": true
+    },
+    "modules": [
+      "designer/identity",
+      "delivery-board",
+      "designer/workflow",
+      "designer/handover-leader"
+    ]
+  },
+  {
+    "id": "reviewer",
+    "title": "Reviewer",
+    "description": "Review any pull request and post a verdict on it. Changes nothing.",
+    "command": {
+      "install": true
+    },
+    "modules": [
+      "reviewer/identity",
+      "reviewer/workflow"
+    ]
+  }
+]

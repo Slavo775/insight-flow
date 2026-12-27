@@ -14,12 +14,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { resolveProjectRoot, resolvePackageAsset } from "../core/paths.js";
+import { DEFAULT_BODY_LIMIT } from "../core/http-util.js";
 import {
   mergedModuleRegistry,
   mergedComposedAgents,
   mergedProjects,
+  mergedChains,
   isModuleEditLocked,
-  loadUserRegistries,
 } from "../agents/user-registry.js";
 import { isBuiltinProjectId } from "../agents/project.js";
 import { describeComposer } from "../agents/composer-conventions.js";
@@ -27,21 +28,28 @@ import { installedBuckets, InstallConflictError } from "../agents/emit.js";
 import {
   executeInstall,
   executeUninstall,
+  installPlan,
+  requiredInputs,
   targetBucketId,
   NotInstallableError,
   UnknownTargetError,
   type InstallTarget,
 } from "../agents/flow-install.js";
+import { readSecrets, scrubSecrets } from "../core/secrets.js";
 import {
   writeDefinition,
   removeDefinition,
   definitionRevision,
   kindFromTarget,
+  loadRegistriesForWrite,
   type DefResult,
 } from "../dashboard/server/custom-defs.js";
 
-type Kind = "module" | "agent" | "flow";
-const kindSchema = z.enum(["module", "agent", "flow"]);
+// N267 — `chain` (flow of flows) is a definition kind but has no install step:
+// the CLI resolves chains at run time, so install/uninstall keep the 3 kinds.
+type Kind = "module" | "agent" | "flow" | "chain";
+const kindSchema = z.enum(["module", "agent", "flow", "chain"]);
+const installKindSchema = z.enum(["module", "agent", "flow"]);
 
 // --- MCP result helpers -------------------------------------------------------
 
@@ -92,6 +100,17 @@ function guard(fn: () => ToolResult): ToolResult {
 // --- read helpers -------------------------------------------------------------
 
 function listDefinitions(kind: Kind): ToolResult {
+  if (kind === "chain") {
+    const items = Object.values(mergedChains()).map((d) => ({
+      id: d.id,
+      title: d.title,
+      description: d.description,
+      source: "custom",
+      flows: d.flows,
+      linkCount: d.links.length,
+    }));
+    return ok({ kind, count: items.length, items });
+  }
   const root = resolveProjectRoot();
   const installed = installedBuckets(root);
   const isInstalled = (id: string): boolean => installed.has(targetBucketId({ kind, id }));
@@ -132,14 +151,26 @@ function listDefinitions(kind: Kind): ToolResult {
 
 function getDefinition(kind: Kind, id: string): ToolResult {
   const storageKind = kindFromTarget(kind);
+  if (kind === "chain") {
+    const chain = mergedChains()[id];
+    if (!chain) return fail(`unknown chain '${id}'`);
+    return ok({
+      kind,
+      id,
+      source: "custom",
+      revision: definitionRevision(storageKind, id) ?? undefined,
+      definition: chain,
+    });
+  }
   const registry =
     kind === "module"
       ? mergedModuleRegistry()
       : kind === "agent"
         ? mergedComposedAgents()
         : mergedProjects();
+  // hasOwn: a plain-object registry would resolve `constructor` & co.
+  if (!Object.hasOwn(registry, id)) return fail(`unknown ${kind} '${id}'`);
   const def = (registry as Record<string, unknown>)[id];
-  if (!def) return fail(`unknown ${kind} '${id}'`);
   const root = resolveProjectRoot();
   return ok({
     kind,
@@ -164,9 +195,19 @@ function getDefinition(kind: Kind, id: string): ToolResult {
 
 // --- create / update ----------------------------------------------------------
 
+/** Same cap as the HTTP body (256 KB) so both transports accept the same defs. */
+function tooLarge(def: unknown): ToolResult | null {
+  return JSON.stringify(def).length > DEFAULT_BODY_LIMIT
+    ? fail(`definition too large (max ${DEFAULT_BODY_LIMIT / 1024} KB)`)
+    : null;
+}
+
 function createDefinition(kind: Kind, def: unknown): ToolResult {
-  const user = loadUserRegistries();
-  return fromDefResult(writeDefinition(kindFromTarget(kind), def, user, { method: "POST" }));
+  const big = tooLarge(def);
+  if (big) return big;
+  const storageKind = kindFromTarget(kind);
+  const user = loadRegistriesForWrite(storageKind, "POST");
+  return fromDefResult(writeDefinition(storageKind, def, user, { method: "POST" }));
 }
 
 function updateDefinition(kind: Kind, def: unknown, revision?: string): ToolResult {
@@ -180,9 +221,12 @@ function updateDefinition(kind: Kind, def: unknown, revision?: string): ToolResu
       `'${flowId}' is a built-in flow — refused over MCP; edit it in the dashboard if you really must`,
     );
   }
-  const user = loadUserRegistries();
+  const big = tooLarge(def);
+  if (big) return big;
+  const storageKind = kindFromTarget(kind);
+  const user = loadRegistriesForWrite(storageKind, "PUT");
   return fromDefResult(
-    writeDefinition(kindFromTarget(kind), def, user, {
+    writeDefinition(storageKind, def, user, {
       method: "PUT",
       revision: revision ?? null,
     }),
@@ -191,12 +235,18 @@ function updateDefinition(kind: Kind, def: unknown, revision?: string): ToolResu
 
 // --- tool registration --------------------------------------------------------
 
+// N273 (A53d) — SHAPE only. The id rule differs per tool (create_* requires a
+// `custom:` id; update_* also accepts a built-in id to eject/override), so each
+// tool states its own rule in its description — leaving an id sentence here made
+// create_* contradict itself ("eject a built-in" while create rejects built-ins).
 const DEF_SHAPE_HELP = {
   module:
-    "A module object: { id, title, kind, ... } where kind is one of section|include|mcp-server|hook|skill|bundle|status-transition|handover|subagent. A 'subagent' carries { name, content, description?, tools?, model?, readonly?, background? } and installs to .claude/agents/<name>.md (read by Claude and Cursor). id must start with 'custom:' (to create) or match a shipped built-in id (to eject/override).",
+    "A module object: { id, title, kind, ... } where kind is one of section|include|mcp-server|hook|skill|bundle|status-transition|handover|subagent. A 'subagent' carries { name, content, description?, tools?, model?, readonly?, background? } and installs to .claude/agents/<name>.md (read by Claude and Cursor).",
   agent:
-    "An agent object: { id, title, description?, modules: string[], command?, subagents? }. `subagents` is a list of subagent-module ids the agent fans out to (orchestrator pattern). id must start with 'custom:' or match a shipped agent id.",
-  flow: "A flow object: { id, title, agents: string[], flow: edges[], install?, statuses?, entryAgents? }. id must start with 'custom:'.",
+    "An agent object: { id, title, description?, modules: string[], command?, subagents? }. `subagents` is a list of subagent-module ids the agent fans out to (orchestrator pattern).",
+  flow: "A flow object: { id, title, agents: string[], flow: edges[], install?, statuses?, entryAgents? }.",
+  chain:
+    "A chain object (flow of flows): { id, title, description?, flows: string[], links: { from, on, to, mode?: 'auto'|'gated', when? }[] }. A link leaves a TERMINAL status `on` of flow `from` and enters flow `to` (which needs an entry agent); mode defaults to 'gated'; `when` is one line (max 200 chars, no control characters); title max 200, description max 2000. Flows are not modified, so one flow can sit in many chains. No install step.",
 } as const;
 
 /** Build the composer MCP server with all ~12 tools registered. */
@@ -210,7 +260,7 @@ export function createComposerServer(): McpServer {
     "list",
     {
       description:
-        "List composer definitions of a kind (modules, agents, or flows), built-in AND custom, each tagged with source ('builtin'|'custom'), locked (modules only), and installed state.",
+        "List composer definitions of a kind (modules, agents, flows, or chains), built-in AND custom, each tagged with source ('builtin'|'custom'), locked (modules only), and installed state.",
       inputSchema: { kind: kindSchema },
     },
     async ({ kind }) => guard(() => listDefinitions(kind)),
@@ -233,7 +283,7 @@ export function createComposerServer(): McpServer {
     "describe",
     {
       description:
-        "Describe how to author composer entities: the cross-cutting rules (custom: ids, locked tier, agent baseline, handover/single-token model) and the exact create_* shape + fields for a kind. Pass kind=module|agent|flow, or omit for all. Read this before create_*/update_*.",
+        "Describe how to author composer entities: the cross-cutting rules (custom: ids, locked tier, agent baseline, handover/single-token model) and the exact create_* shape + fields for a kind. Pass kind=module|agent|flow|chain, or omit for all. Read this before create_*/update_*.",
       inputSchema: { kind: kindSchema.optional() },
     },
     async ({ kind }) =>
@@ -241,11 +291,11 @@ export function createComposerServer(): McpServer {
   );
 
   // create — per-kind for precise, kind-specific def schemas.
-  for (const kind of ["module", "agent", "flow"] as const) {
+  for (const kind of ["module", "agent", "flow", "chain"] as const) {
     server.registerTool(
       `create_${kind}`,
       {
-        description: `Create a new custom ${kind}. ${DEF_SHAPE_HELP[kind]} Fails (400) on a schema/reference error, (409) if the id already exists.`,
+        description: `Create a NEW custom ${kind}; its id MUST start with 'custom:'. To edit or eject a built-in, use update_${kind} instead (create rejects a built-in id). ${DEF_SHAPE_HELP[kind]} Fails (400) on a schema/reference error, (409) if the id already exists.`,
         inputSchema: { def: z.record(z.string(), z.unknown()) },
       },
       async ({ def }) => guard(() => createDefinition(kind, def)),
@@ -253,7 +303,10 @@ export function createComposerServer(): McpServer {
     server.registerTool(
       `update_${kind}`,
       {
-        description: `Update an existing ${kind} (custom def in place, or eject/override a built-in). ${DEF_SHAPE_HELP[kind]} Locked modules${kind === "flow" ? " and built-in flows" : ""} are refused. Pass revision (from get) for optimistic-concurrency safety.`,
+        description:
+          kind === "chain"
+            ? `Update an existing custom chain in place (chains have no built-ins). ${DEF_SHAPE_HELP.chain} Fails (404) for an unknown id, (400) on a schema/reference error. Pass revision (from get) for optimistic-concurrency safety.`
+            : `Update an existing ${kind} (custom def in place, or eject/override a built-in). ${DEF_SHAPE_HELP[kind]} Locked modules${kind === "flow" ? " and built-in flows" : ""} are refused. Pass revision (from get) for optimistic-concurrency safety.`,
         inputSchema: { def: z.record(z.string(), z.unknown()), revision: z.string().optional() },
       },
       async ({ def, revision }) => guard(() => updateDefinition(kind, def, revision)),
@@ -268,21 +321,98 @@ export function createComposerServer(): McpServer {
       inputSchema: { kind: kindSchema, id: z.string().min(1) },
     },
     async ({ kind, id }) =>
-      guard(() => fromDefResult(removeDefinition(kindFromTarget(kind), id, loadUserRegistries()))),
+      guard(() => {
+        // N273 (A53b) — a still-installed definition's emitted artifacts (hooks,
+        // .mcp.json entries, commands) would be orphaned if the definition itself
+        // is deleted, since the id then vanishes from list/get. Refuse and point
+        // at uninstall. Chains have no install step, so they're exempt.
+        if (
+          kind !== "chain" &&
+          installedBuckets(resolveProjectRoot()).has(targetBucketId({ kind, id }))
+        ) {
+          return fail(`'${id}' is installed — uninstall it first, then delete`, {
+            code: "installed",
+          });
+        }
+        const storageKind = kindFromTarget(kind);
+        return fromDefResult(
+          removeDefinition(storageKind, id, loadRegistriesForWrite(storageKind, "DELETE")),
+        );
+      }),
   );
 
   server.registerTool(
     "install",
     {
       description:
-        "Install a flow/agent/module: emit its artifacts (MCP servers → .mcp.json, hooks, skills, commands) under the target's manifest bucket. Set force:true to overwrite a conflicting .mcp.json entry (the prior value is snapshotted for uninstall-undo).",
-      inputSchema: { kind: kindSchema, id: z.string().min(1), force: z.boolean().optional() },
+        "Install a flow/agent/module: emit its artifacts under the target's manifest bucket. " +
+        "SECURITY: a target that emits a HOOK or an MCP SERVER writes a shell command / server " +
+        "into .claude/settings.json / .mcp.json that RUNS in the user's future Claude sessions. " +
+        "For such targets this tool first returns { needsConfirm:true, plan } and writes NOTHING; " +
+        "re-call with confirm:true (after a human has seen the plan) to apply. Provide any required " +
+        "${VAR} inputs via `values` (or they must already be stored); missing ones are reported. " +
+        "force:true overwrites a conflicting .mcp.json entry (snapshotted for uninstall-undo).",
+      inputSchema: {
+        kind: installKindSchema,
+        id: z.string().min(1),
+        force: z.boolean().optional(),
+        confirm: z.boolean().optional(),
+        values: z.record(z.string(), z.string()).optional(),
+      },
     },
-    async ({ kind, id, force }) =>
+    async ({ kind, id, force, confirm, values }) =>
       guard(() => {
         const target: InstallTarget = { kind, id };
-        const reports = executeInstall(target, resolveProjectRoot(), { force });
-        return ok({ ok: true, kind, id, reports });
+        const root = resolveProjectRoot();
+        const plan = installPlan(target); // throws Unknown/NotInstallable
+        const writesExecutable = plan.some((s) => s.kind === "hook" || s.kind === "mcp");
+
+        const stored = readSecrets(root);
+        const provided = values ?? {};
+        const missing = requiredInputs(target)
+          .map((i) => i.name)
+          .filter((name) => provided[name] === undefined && stored[name] === undefined);
+
+        // N273 (A14) — human-confirm gate for executable artifacts. The dashboard
+        // path shows these in the InstallModal; over MCP there is no UI, so a
+        // prompt-injected agent must not be able to persist a hook silently.
+        // Review #8: the plan-only (call 1) response also reports missingInputs so
+        // the caller can gather them before confirming, rather than failing first.
+        if (writesExecutable && confirm !== true) {
+          return ok({ needsConfirm: true, kind, id, plan, missingInputs: missing });
+        }
+
+        // N273 (A53a) — only when actually applying: refuse rather than writing a
+        // literal `${VAR}` that would leave the installed MCP server broken.
+        if (missing.length) {
+          return fail(`missing required inputs: ${missing.join(", ")}`, { missingInputs: missing });
+        }
+
+        try {
+          // N273 (review #3) — collect the "git-tracked .mcp.json" warning so it
+          // reaches the MCP client (a console.warn only hits the stdio server's
+          // stderr, which the agent never sees).
+          const warnings: string[] = [];
+          const reports = executeInstall(target, root, {
+            force,
+            values: provided,
+            onWarn: (m) => warnings.push(m),
+          });
+          return ok({ ok: true, kind, id, reports, ...(warnings.length ? { warnings } : {}) });
+        } catch (err) {
+          // N273 (review #2) — a conflict carries the installed/incoming configs,
+          // which may hold ${VAR}-resolved secret values; scrub before returning
+          // over MCP (the dashboard path already scrubs).
+          if (err instanceof InstallConflictError) {
+            return fail(err.message, {
+              conflict: scrubSecrets(err.conflict, [
+                ...Object.values(stored),
+                ...Object.values(provided),
+              ]),
+            });
+          }
+          throw err;
+        }
       }),
   );
 
@@ -291,13 +421,18 @@ export function createComposerServer(): McpServer {
     {
       description:
         "Uninstall a flow/agent/module: remove its emitted artifacts, reference-safe (artifacts still owned by another target are retained; an overwritten .mcp.json entry is restored to its snapshot). The definition itself is kept — use delete to remove it.",
-      inputSchema: { kind: kindSchema, id: z.string().min(1) },
+      inputSchema: { kind: installKindSchema, id: z.string().min(1) },
     },
     async ({ kind, id }) =>
       guard(() => {
         const target: InstallTarget = { kind, id };
-        const reports = executeUninstall(target, resolveProjectRoot());
-        return ok({ ok: true, kind, id, reports });
+        const root = resolveProjectRoot();
+        // N273 (A53c) — don't claim success for a target that was never installed.
+        if (!installedBuckets(root).has(targetBucketId(target))) {
+          return ok({ ok: true, kind, id, installed: false, reports: [] });
+        }
+        const reports = executeUninstall(target, root);
+        return ok({ ok: true, kind, id, installed: true, reports });
       }),
   );
 

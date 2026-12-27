@@ -77,6 +77,10 @@ needed), use the command — it writes `flows.defaultFlow` for you, preserving
 insight-flow set-default-flow --flow custom:hotfix
 ```
 
+`insight-flow use-flow custom:hotfix` does the same and installs the flow too: its
+commands, subagents and skills, and their list in `CLAUDE.md`. In the dashboard it is
+the button **Use in this project** on the flow's page.
+
 ## 3. Verify
 
 Create a task of the bound type and confirm it picks up the flow:
@@ -92,6 +96,10 @@ The task's `flowId` reads `custom:hotfix`. You can also reassign a single
 ```bash
 insight-flow set-flow --id Nxx --flow custom:hotfix
 ```
+
+A task bound to a [chain](../cli/git-and-flow.md#chains-flow--flow) can only move
+to a flow of its chain. To leave the chain, clear it first with
+`insight-flow set-chain --id Nxx --chain none`.
 
 The dashboard's flow map renders the lifecycle with the task's current state
 highlighted.

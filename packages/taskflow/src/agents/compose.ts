@@ -72,6 +72,8 @@ import reviewSubagents from "./modules/integrations/review-subagents.json";
 import composerSubagents from "./modules/integrations/composer-subagents.json";
 import authoringRoleModules from "./modules/roles/authoring.json";
 import authoringHandovers from "./modules/handovers-authoring.json";
+import deliveryModules from "./modules/roles/delivery.json";
+import deliverySubagents from "./modules/integrations/delivery-subagents.json";
 import taskAnalyze from "./composed/task-analyze.json";
 import taskmaster from "./composed/taskmaster.json";
 import taskmasterChange from "./composed/taskmaster-change.json";
@@ -83,6 +85,7 @@ import taskIncident from "./composed/task-incident.json";
 import taskRequestChanges from "./composed/task-request-changes.json";
 import taskGit from "./composed/task-git.json";
 import authoringAgents from "./composed/authoring.json";
+import deliveryAgents from "./composed/delivery.json";
 
 export type AgentModule = z.infer<typeof AgentModuleSchema>;
 export type ComposedAgent = z.infer<typeof ComposedAgentSchema>;
@@ -150,6 +153,10 @@ export const MODULE_REGISTRY: Record<string, AgentModule> = indexById(
     // N195 — authoring-flow role sections + handover modules (the second flow's agents).
     ...authoringRoleModules,
     ...authoringHandovers,
+    // The Delivery flow: its shared rules (a skill), the sections and handovers of
+    // its four main agents, and the five roles that the Leader calls as subagents.
+    ...deliveryModules,
+    ...deliverySubagents,
   ],
   AgentModuleSchema,
 );
@@ -172,6 +179,8 @@ export const COMPOSED_AGENTS: Record<string, ComposedAgent> = indexById(
     taskGit,
     // N195 — the authoring flow's 8 agents (analyze → … → install).
     ...authoringAgents,
+    // The Delivery flow's main agents: Leader, Release master, Designer, Reviewer.
+    ...deliveryAgents,
   ],
   ComposedAgentSchema,
 );

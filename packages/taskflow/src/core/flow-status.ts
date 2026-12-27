@@ -46,7 +46,11 @@ export function currentFlowNodes(
   flow: FlowEdge[],
   status: string,
   states?: FlowStateDef[],
+  statuses?: { id: string; by?: string }[],
 ): string[] {
+  // The flow says itself who works on a task in this status.
+  const by = statuses?.find((s) => s.id === status)?.by;
+  if (by) return [by];
   const out: string[] = [];
   for (const edge of flow) {
     if (resolveTrigger(edge.on, states) === status && !out.includes(edge.from)) {

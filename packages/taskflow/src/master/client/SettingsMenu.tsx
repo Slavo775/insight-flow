@@ -71,6 +71,9 @@ const STATUS_LABEL: Record<string, string> = {
   merged: "Merged",
   "changes-requested": "Changes requested",
   "changes-implemented": "Changes implemented",
+  "needs-decision": "A question for you",
+  "ready-to-merge": "Ready to merge",
+  "merge-blocked": "Merge blocked",
   done: "Claude finished",
 };
 

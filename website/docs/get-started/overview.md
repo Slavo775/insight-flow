@@ -61,8 +61,9 @@ documentation often means "you, via an agent."
 | Piece | What it does |
 |-------|--------------|
 | **CLI** (`insight-flow`) | One binary: owns task state, runs the lifecycle, serves the dashboard. See [CLI](../cli/index.md). |
-| **Default flow** | A ready-to-use lifecycle (`ready → … → merged`) with agents bound to each transition. See [Default Flow](../flow/index.md). |
-| **Agents** | 10 composable, role-driven slash commands. See [Agents](../agents/index.md). |
+| **Delivery team** | The flow of new projects: a Leader runs a Designer, Developer, Tester, Reviewer and Documenter, and a Release master merges after your yes. See [Delivery team](../flow/delivery.md). |
+| **Step by step** | The same path with one command for each step, run by you. See [Flows](../flow/index.md#step-by-step). |
+| **Agents** | Composable, role-driven slash commands. See [Agents](../agents/index.md). |
 | **Dashboard** | Live Kanban / timeline / detail view, plus a multi-project master overview. |
 | **Module model** | "Everything is a module" — agents are composed from modules and customizable in user-space without forking. |
 
@@ -70,6 +71,6 @@ documentation often means "you, via an agent."
 
 - **[Getting Started](./getting-started.md)** — install, create your first task,
   launch the dashboard.
-- **[Default Flow](../flow/index.md)** — the lifecycle and its transitions.
+- **[Flows](../flow/index.md)** — the Delivery team, the step-by-step flow and their statuses.
 - **[Agents](../agents/index.md)** — the actors and how they're composed.
 - **[CLI](../cli/index.md)** — every command, grouped by what it does.

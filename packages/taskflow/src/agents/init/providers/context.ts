@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { TaskflowConfig } from "../../../core/types.js";
+import type { Project } from "../../project.js";
 import type { SkillDef } from "./types.js";
 
 const MARKER = "<!-- taskflow:start -->";
@@ -42,10 +43,11 @@ export function upsertMarkerSection(filePath: string, section: string): MarkerSe
 export function generateContextSection(
   config: TaskflowConfig,
   skills: SkillDef[],
-  opts: { editorLabel?: string } = {},
+  opts: { editorLabel?: string; flow?: Project } = {},
 ): string {
   const editorLabel = opts.editorLabel ?? "Claude Code";
   const rows = skills.map((s) => `| \`/${s.name}\` | ${s.description} |`).join("\n");
+  if (opts.flow && opts.flow.id !== "default") return flowSection(config, opts.flow, rows);
 
   return `## insight-flow
 
@@ -88,4 +90,32 @@ ready -> in-progress -> implemented -> reviewing -> approved -> pushed -> merged
 - Commits: conventional commits (feat, fix, refactor, docs, chore, etc.)
 - Tracker commands: \`insight-flow <command>\` (run \`insight-flow help\` for the full list)
 `;
+}
+
+/** What an agent has to know in a project that works with a team flow, delivery or a custom one. */
+function flowSection(config: TaskflowConfig, flow: Project, rows: string): string {
+  const team =
+    flow.id === "delivery"
+      ? `The order is Designer or Developer, Tester, Reviewer, Documenter, Release master. The Leader calls them as subagents (\`.claude/agents/team-*.md\`), checks what they claim and keeps the task's status. Only the Release master merges, after the owner's yes. The team's rules are in \`.claude/skills/delivery-rules/SKILL.md\`. The rest of this file and the project's own \`rules/\` win over them.
+
+Before you start something, search whether it was solved before. Tasks live in Tasks when its tools are connected (\`search_tasks\`, \`get_task\`, \`create_task\`). Otherwise they live in insight-flow's tracker:`
+      : `Tasks live in insight-flow's tracker, \`insightFlow/workTasks/\`:`;
+  const statuses = flow.statuses.map((s) => `\`${s.id}\``).join(", ");
+  return `## insight-flow
+
+This project works with **insight-flow**, in the flow **${flow.title}**.
+
+| Command | Use it to |
+|---------|---------|
+${rows}
+
+${team}
+
+\`\`\`bash
+insight-flow list                       # all tasks
+insight-flow show --id Nxx --spec       # one task with its texts
+insight-flow status --id Nxx --status <status> --by <agent>
+insight-flow                            # the dashboard, http://localhost:${config.server.port}
+\`\`\`
+${statuses ? `\nStatuses: ${statuses}. Change them with the command, never in the files.\n` : ""}`;
 }

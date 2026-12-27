@@ -37,11 +37,11 @@ Package manager: **pnpm**. The repo is a workspace; `packages/taskflow` is the p
 **One package, separated by concern.** Everything ships in `packages/taskflow` (published as `insight-flow`); `src/` is split into module folders (N81):
 
 - **`src/core/`** — shared domain: `types.ts`, `schema/`, `storage.ts`, `config.ts`, `global-config.ts`, `paths.ts`, `spec.ts`. Everything depends on `core`; `core` depends on nothing else in `src/`.
-- **`src/cli/`** — `cli.ts` (the `insight-flow` bin) + `commands/*.ts`. Subcommands: `create`, `current`, `next`, `next-review`, `next-fix`, `stats`, `list`, `show`, `implement-{start,end}`, `review-{start,end}`, `fix-{start,end}`, `push`, `mr-update`, `merge`, `done`, `change-{request,start,end}`, `next-change`, `incident-{create,status,resolve,list}`, `migrate`, `migrate-reviews`, `prompt-build`, `init`, `ui`, `master`.
-- **`src/dashboard/server/`** — the Node HTTP server (`index.ts`) that serves the built React dashboard and its data: the app at `/`, JSON at `/api/work-tasks/*` (hydrating per-task `reviews.json` / `incidents.json` side files into shard responses), activity at `/api/activity`, and native **SSE** for live updates.
+- **`src/cli/`** — `cli.ts` (the `insight-flow` bin) + `commands/*.ts`. Subcommands: `create`, `current`, `next`, `next-review`, `next-fix`, `stats`, `list`, `show`, `implement-{start,end}`, `review-{start,end}`, `fix-{start,end}`, `push`, `mr-update`, `merge`, `done`, `advance`, `set-flow`, `set-chain`, `chain-advance`, `change-{request,start,end}`, `next-change`, `incident-{create,status,resolve,list}`, `migrate`, `migrate-reviews`, `prompt-build`, `trust-hooks`, `init`, `ui`, `master`.
+- **`src/dashboard/server/`** — the Node HTTP server (`index.ts`) that serves the built React dashboard and its data: the app at `/`, JSON at `/api/work-tasks/*` (hydrating per-task `reviews.json` / `incidents.json` side files into shard responses), and native **SSE** for live updates (activity arrives in the SSE snapshot).
 - **`src/dashboard/client/`** — the React + Vite dashboard app (`main.tsx`, `App.tsx`, `react-router-dom`, `styled-components`, `@xyflow/react` flow editor; Kanban / timeline / detail / module + agent browser). Built by `vite build` and served by the server above; live updates stream over SSE (`useDashboardStream.ts`).
 - **`src/master/`** — the multi-project overview server, folded in from the former `insight-flow-master` package (N81). Runs via `insight-flow master`; `insight-flow ui` auto-starts it (`insight-flow master --port 6100`). Self-contained: its own lock at `~/.insight-flow/master.lock`, config, and in-memory registry.
-- **`src/agents/`** — agent/hook glue: `agents.ts`, `cursor-hooks.ts`, `hook-parse.ts`, `*-hook.ts`, and `init/` (role/skill scaffolding).
+- **`src/agents/`** — agent/hook glue: `agents.ts`, `cursor-hooks.ts`, `hook-parse.ts`, `*-hook.ts`, and `init/` (role/skill scaffolding). The shipped flows, agents and modules are JSON under `project/`, `composed/` and `modules/`; `switch-flow.ts` makes a project work with one of them (`init`, `use-flow` and the dashboard's **Use in this project** all go through it).
 - **`src/index.ts`** — the public API barrel (the package's `exports["."]`).
 
 **Storage layout (`insightFlow/workTasks/`; pre-N101 projects: `workTasks/` until `insight-flow migrate-layout` is run)**
@@ -51,11 +51,13 @@ Package manager: **pnpm**. The repo is a workspace; `packages/taskflow` is the p
 - `N<XX>-<slug>/TASK.md`, `CHECKLIST.md`, `REVIEW.md` — per-task documentation, scaffolded by `insight-flow create` from `packages/taskflow/templates/task/*.tpl`.
 - `N<XX>-<slug>/reviews.json`, `incidents.json` — per-task side files (schema v2). Mutations read/write these; `recomputeTaskSummary` updates the lean fields on the shard's Task.
 
-**Data model:** `packages/taskflow/src/types.ts` defines `Task`, `Review`, `Incident`, `Push`, etc. Tasks flow `ready → in-progress → implemented → reviewing → approved | fix-needed → fixing → fixed → pushed → merged`. Statuses also support change-request workflows (`changes-requested`, `changes-implementing`, `changes-implemented`) and incidents.
+**Data model:** `packages/taskflow/src/core/types.ts` defines `Task`, `Review`, `Incident`, `Push`, etc. Tasks flow `ready → in-progress → implemented → reviewing → approved | fix-needed → fixing → fixed → pushed → merged`. Statuses also support change-request workflows (`changes-requested`, `changes-implementing`, `changes-implemented`) and incidents. That is the step-by-step flow (`default`). A task of another flow has that flow's own statuses, e.g. `ready → in-development → in-testing → in-review → in-docs → ready-to-merge → done` in the Delivery flow.
 
-**Schema validation:** `packages/taskflow/src/schema/index.ts` (Zod). Every read/write through `storage.ts` validates against these schemas.
+**Schema validation:** `packages/taskflow/src/core/schema/index.ts` (Zod). Every read/write through `storage.ts` validates against these schemas.
 
-**Agent roles:** The 9 `TASK_*_ROLE.md` / `TASKMASTER_*_ROLE.md` files at repo root drive Claude Code slash commands (`/task-analyze`, `/taskmaster`, `/task-implement`, `/task-review`, `/task-review-fix`, `/task-human-review`, `/task-request-changes`, `/task-incident`, `/taskmaster-change`, `/task-git`). `/task-analyze` runs **before** `/taskmaster` — it challenges weak briefs, surfaces alternatives, and only after the human confirms a path hands off to `/taskmaster` and writes an `ANALYSIS.md` audit trail into the new task folder. Shared rules live in `AGENT_ENFORCEMENT.md` + `AGENT_PROTOCOL.md`. Host-specific PR API examples live in `PR_API.md` (technology-agnostic — examples only, no shipped defaults). The `packages/taskflow/scripts/sync-role-templates.mjs` script keeps `packages/taskflow/templates/roles/` in sync with the canonical root files before publish.
+**Flows:** New projects get the Delivery flow (`delivery`): `/task-leader` runs `team-designer`, `team-developer`, `team-tester`, `team-reviewer` and `team-documenter` as subagents, `/task-release-master` merges after the owner's yes. Its texts are in `src/agents/modules/roles/delivery.json` and `src/agents/modules/integrations/delivery-subagents.json`. The step-by-step flow (`default`) is the other one; existing projects keep it until somebody switches. This repository works with the Delivery flow itself. `/task-release-master` merges one task; a release of the package goes through the `/task-release-plan` … `/task-release-rollout` commands of the flow in `insightFlow/projects/release-manager.json`.
+
+**Agent roles of the step-by-step flow:** The 9 `TASK_*_ROLE.md` / `TASKMASTER_*_ROLE.md` files at repo root drive Claude Code slash commands (`/task-analyze`, `/taskmaster`, `/task-implement`, `/task-review`, `/task-review-fix`, `/task-human-review`, `/task-request-changes`, `/task-incident`, `/taskmaster-change`, `/task-git`). `/task-analyze` runs **before** `/taskmaster` — it challenges weak briefs, surfaces alternatives, and only after the human confirms a path hands off to `/taskmaster` and writes an `ANALYSIS.md` audit trail into the new task folder. Shared rules live in `AGENT_ENFORCEMENT.md` + `AGENT_PROTOCOL.md`. Host-specific PR API examples live in `PR_API.md` (technology-agnostic — examples only, no shipped defaults). The `packages/taskflow/scripts/sync-role-templates.mjs` script keeps `packages/taskflow/templates/roles/` in sync with the canonical root files before publish.
 
 **Technology agnosticism:** insight-flow's agent prompts contain **no** specific package-manager, language-toolchain, or git-host commands. Project-specific commands (typecheck / lint / test / PR-create / comment-fetch / etc.) are user-supplied via the `agents.extend` mechanism shipped in N12. See "Extending agents with project-specific commands" below.
 
@@ -111,8 +113,25 @@ If `agents.extend` is empty for an agent, that agent runs with the canonical (te
 ## Code Style
 
 - TypeScript strict mode enabled in `packages/taskflow/tsconfig.json`.
-- No ESLint / Prettier configured at the workspace root — keep diffs minimal and follow the existing two-space indent + double quotes used in `packages/taskflow/src/`.
-- Tests: `pnpm --dir packages/taskflow test` runs the init integration tests via `node:test`.
+- ESLint and Prettier are configured in `packages/taskflow`, not at the workspace root. Keep diffs minimal: format the files you change, not the whole package.
+
+## Checks and definition of done
+
+Every change passes these before review, on the newest commit of its branch:
+
+```bash
+pnpm --dir packages/taskflow typecheck
+pnpm --dir packages/taskflow lint          # 0 errors
+pnpm --dir packages/taskflow test          # builds, then runs every test via node:test
+pnpm --dir packages/taskflow exec prettier --check <the files you changed under src/ and test/>
+```
+
+- A change to the dashboard or the hub is also tried in a real browser: `pnpm build`, then `node packages/taskflow/dist/cli.js ui` in a project outside this repository.
+- Pull requests go to `main`, with a conventional commit as the title. They are squashed, so the title becomes the entry in the changelog, and `feat` or `fix` decides the next version. Releasing is a separate step of the owner ([RELEASING.md](RELEASING.md)).
+- `packages/taskflow/CHANGELOG.md` and the version are written by release-please. Never edit them by hand.
+- **Diagrams:** a change to the agents' lifecycle, roles, statuses or slash commands updates Diagram 1 in `docs/architecture-diagrams.md`; to the server federation or shard hydration, Diagram 2; to notifications or hooks, Diagram 3; to the activity engine or live push, Diagram 4; to flows, Diagram 5; to the composition of agents, Diagram 6.
+- **Docs:** what a user sees changes together with `README.md`, `packages/taskflow/README.md` and `website/docs/`.
+- This repository is public. Nothing from a private project goes in: no names, tickets, customers or paths, also not in tests and examples.
 
 ## Task tracking CLI
 
@@ -121,51 +140,25 @@ Task tracking is the `insight-flow` binary published from `packages/taskflow/`. 
 <!-- taskflow:start -->
 ## insight-flow
 
-This project uses **insight-flow** for AI-assisted task lifecycle management.
+This project works with **insight-flow**, in the flow **Delivery team**.
 
-## Task System
+| Command | Use it to |
+|---------|---------|
+| `/task-leader` | Start or continue any work: a task, a problem in words, or "what is next?". Runs the team from the first word to ready to merge. |
+| `/task-release-master` | Merge a finished task: checks the definition of done again on the newest commit and asks you for one yes. |
+| `/task-designer` | Work on the look of a screen directly, without the Leader. |
+| `/task-reviewer` | Review any pull request and post a verdict on it. Changes nothing. |
 
-Tasks are tracked in `insightFlow/workTasks/` as sharded JSON files (legacy projects: `workTasks/`). Use the insight-flow CLI or slash commands to manage them.
+The order is Designer or Developer, Tester, Reviewer, Documenter, Release master. The Leader calls them as subagents (`.claude/agents/team-*.md`), checks what they claim and keeps the task's status. Only the Release master merges, after the owner's yes. The team's rules are in `.claude/skills/delivery-rules/SKILL.md`. The rest of this file and the project's own `rules/` win over them.
 
-## Commands
+Before you start something, search whether it was solved before. Tasks live in Tasks when its tools are connected (`search_tasks`, `get_task`, `create_task`). Otherwise they live in insight-flow's tracker:
 
 ```bash
-insight-flow create --title "..." --type feat|fix|rework --priority high|medium|low --tags a,b
-insight-flow current                    # Show active task
-insight-flow list                       # List all tasks
-insight-flow stats                      # Aggregate statistics
-insight-flow next                       # Pick next actionable task
-insight-flow                            # Launch dashboard at http://localhost:6006
+insight-flow list                       # all tasks
+insight-flow show --id Nxx --spec       # one task with its texts
+insight-flow status --id Nxx --status <status> --by <agent>
+insight-flow                            # the dashboard, http://localhost:6006
 ```
 
-## Slash Commands (Claude Code Skills)
-
-| Command | Purpose |
-|---------|---------|
-| `/task-analyze` | Pre-taskmaster strategist: challenge the brief, propose alternatives, then hand off to /taskmaster |
-| `/taskmaster` | Create a new task spec (TASK.md + CHECKLIST.md) |
-| `/task-implement` | Implement a task from its spec |
-| `/task-review` | AI code review of implemented task |
-| `/task-human-review` | Record human review feedback |
-| `/task-review-fix` | Fix issues from review |
-| `/task-git` | Branch, commit, push, PR, merge |
-| `/task-incident` | Track production incidents |
-| `/task-request-changes` | Request post-implementation changes |
-| `/taskmaster-change` | Modify an existing task spec |
-
-## Task Lifecycle
-
-```
-ready -> in-progress -> implemented -> reviewing -> approved -> pushed -> merged
-                                          |
-                                     fix-needed -> fixing -> fixed -> (re-review)
-```
-
-## Conventions
-
-- Task IDs: N00, N01, N02, ...
-- Task folders: `insightFlow/workTasks/Nxx-short-title/` containing TASK.md + CHECKLIST.md
-- Branches: `<type>/Nxx-short-title` (e.g., `feat/N00-add-auth`)
-- Commits: conventional commits (feat, fix, refactor, docs, chore, etc.)
-- Tracker commands: `insight-flow <command>` (run `insight-flow help` for the full list)
+Statuses: `ready`, `in-design`, `in-development`, `in-testing`, `in-review`, `changes-requested`, `in-docs`, `needs-decision`, `ready-to-merge`, `merge-blocked`, `done`, `cancelled`. Change them with the command, never in the files.
 <!-- taskflow:end -->
