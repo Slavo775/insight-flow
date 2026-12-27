@@ -140,6 +140,8 @@ export interface MasterFile {
     currentTaskId: string | null;
     nextIncidentId: number;
     shards: string[];
+    /** Where the project's tasks were moved, such as "tasks" for the Tasks app. Then none are kept here. */
+    movedTo?: string;
   };
 }
 

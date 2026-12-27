@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ClaudeStatus } from "./activity.js";
 import { ActivityFeed } from "./ActivityFeed.js";
+import { fetchNeighbours, type NeighboursResponse } from "./api.js";
 import { Route, Routes } from "react-router-dom";
 import { AgentForm } from "./AgentForm.js";
 import { AgentsPage } from "./AgentsPage.js";
 import { DetailPanel } from "./DetailPanel.js";
+import { FlowHome } from "./FlowHome.js";
 import { ModuleForm } from "./ModuleForm.js";
 import { ModulesPage } from "./ModulesPage.js";
 import { ProjectForm } from "./ProjectForm.js";
@@ -12,6 +14,7 @@ import { ProjectPage } from "./ProjectPage.js";
 import { TaskDetailPage } from "./TaskDetailPage.js";
 import styled from "styled-components";
 import { Button, Card, Text } from "./components/index.js";
+import { appsHere, linkTo, NEIGHBOUR_WORDS } from "./neighbours.js";
 // N238 — notifications/sounds moved wholly to the hub (/hub-notify.js). The
 // project dashboard keeps only the visual tab-title helper.
 import { updatePageTitle } from "./notifications.js";
@@ -37,6 +40,48 @@ const TitleRow = styled.div`
   gap: ${(p) => p.theme.space.md};
 `;
 
+const Elsewhere = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${(p) => p.theme.space.md};
+
+  a {
+    text-decoration: none;
+  }
+`;
+
+/** The same project in the other apps on this Mac. Nothing where there are none. */
+function ElsewhereLinks() {
+  const [there, setThere] = useState<NeighboursResponse | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchNeighbours().then(
+      (n) => alive && setThere(n),
+      () => undefined, // the page is whole without them
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const apps = appsHere(there?.apps);
+  if (!there || apps.length === 0) return null;
+  return (
+    <Elsewhere>
+      {apps.map((app) => (
+        <Button
+          key={app.id}
+          as="a"
+          $variant="secondary"
+          href={linkTo(app, there.place)}
+          title={NEIGHBOUR_WORDS[app.id].full}
+        >
+          Open in {app.name}
+        </Button>
+      ))}
+    </Elsewhere>
+  );
+}
+
 function activityStatusView(s: ClaudeStatus | null): { text: string; cls: string } {
   if (s === "active") return { text: "active", cls: "activity-status active" };
   if (s === "idle") return { text: "idle", cls: "activity-status idle" };
@@ -59,6 +104,8 @@ function DashboardView() {
   const currentShard = useDashboardStore((s) => s.currentShard);
   const tasks = useDashboardStore((s) => s.tasks);
   const label = useDashboardStore((s) => s.label);
+  const looked = useDashboardStore((s) => s.looked);
+  const movedTo = useDashboardStore((s) => s.movedTo);
   const loadError = useDashboardStore((s) => s.loadError);
   const sync = useDashboardStore((s) => s.sync);
   const selectedTaskId = useDashboardStore((s) => s.selectedTaskId);
@@ -82,10 +129,18 @@ function DashboardView() {
   const dot = "live-dot" + (connection === "reconnecting" ? " reconnecting" : "");
   const activityEnabled = snapshot?.activityEnabled === true;
   const st = activityStatusView(agentStatus);
+  // A project can keep its tasks elsewhere. Then the page is about its flow and its agents.
+  // A new project has a file for its first tasks and none in it.
+  const board = shards.length > 1 || tasks.length > 0;
+  const tab = board ? actTab : "claude";
 
   return (
     <>
-      <Nav projectName={snapshot?.projectName || ""} query={query} onQuery={setQuery} />
+      <Nav
+        projectName={snapshot?.projectName || ""}
+        query={query}
+        onQuery={board ? setQuery : undefined}
+      />
       {/* N259 — project-header card: title + shard/tasks/current meta line + stat tiles. */}
       <HeaderCard>
         <TitleRow>
@@ -97,9 +152,11 @@ function DashboardView() {
               <span className={dot} id="status-dot" />
               {snapshot?.projectName ? `${snapshot.projectName} Dashboard` : "Dashboard"}
             </Text>
-            <Text as="p" $variant="subtitle">
-              {label}
-            </Text>
+            {board || !looked ? (
+              <Text as="p" $variant="subtitle">
+                {label}
+              </Text>
+            ) : null}
             {loadError ? (
               <div
                 role="alert"
@@ -127,49 +184,60 @@ function DashboardView() {
               Engine: off (config)
             </span>
           ) : null}
+          <ElsewhereLinks />
         </TitleRow>
-        <Stats tasks={tasks} />
+        {board ? <Stats tasks={tasks} /> : null}
       </HeaderCard>
 
       <div className="layout">
         <div className="main-content">
-          {shards.length > 0 ? (
-            <ShardNav shards={shards} current={currentShard} onSelect={(n) => void loadShard(n)} />
+          {board ? (
+            <>
+              <ShardNav
+                shards={shards}
+                current={currentShard}
+                onSelect={(n) => void loadShard(n)}
+              />
+              <Kanban tasks={visibleTasks} columns={columns} onOpen={selectTask} />
+            </>
+          ) : looked ? (
+            <FlowHome movedTo={movedTo} />
           ) : null}
-          <Kanban tasks={visibleTasks} columns={columns} onOpen={selectTask} />
 
           {activityEnabled ? (
             <div className="act-tabs">
               <div className="act-tab-bar" role="tablist" aria-label="Activity views">
                 <Button
                   $variant="tab"
-                  $active={actTab === "claude"}
+                  $active={tab === "claude"}
                   onClick={() => setActTab("claude")}
                   role="tab"
                   id="tab-agent"
-                  aria-selected={actTab === "claude"}
+                  aria-selected={tab === "claude"}
                   aria-controls="panel-agent"
                 >
                   Agent Activity <span className={st.cls}>{st.text}</span>
                 </Button>
-                <Button
-                  $variant="tab"
-                  $active={actTab === "recent"}
-                  onClick={() => setActTab("recent")}
-                  role="tab"
-                  id="tab-status"
-                  aria-selected={actTab === "recent"}
-                  aria-controls="panel-status"
-                >
-                  Status Transitions
-                </Button>
+                {board ? (
+                  <Button
+                    $variant="tab"
+                    $active={tab === "recent"}
+                    onClick={() => setActTab("recent")}
+                    role="tab"
+                    id="tab-status"
+                    aria-selected={tab === "recent"}
+                    aria-controls="panel-status"
+                  >
+                    Status Transitions
+                  </Button>
+                ) : null}
               </div>
               <div
                 className="act-panel"
                 role="tabpanel"
                 id="panel-agent"
                 aria-labelledby="tab-agent"
-                hidden={actTab !== "claude"}
+                hidden={tab !== "claude"}
               >
                 <ActivityFeed
                   events={activityEvents}
@@ -177,21 +245,23 @@ function DashboardView() {
                   hookStatus={snapshot?.hookStatus || "ok"}
                 />
               </div>
-              <div
-                className="act-panel"
-                role="tabpanel"
-                id="panel-status"
-                aria-labelledby="tab-status"
-                hidden={actTab !== "recent"}
-              >
-                <Timeline tasks={tasks} />
-              </div>
+              {board ? (
+                <div
+                  className="act-panel"
+                  role="tabpanel"
+                  id="panel-status"
+                  aria-labelledby="tab-status"
+                  hidden={tab !== "recent"}
+                >
+                  <Timeline tasks={tasks} />
+                </div>
+              ) : null}
             </div>
-          ) : (
+          ) : board ? (
             <div id="timeline" className="act-panel">
               <Timeline tasks={tasks} />
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 

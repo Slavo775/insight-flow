@@ -237,3 +237,7 @@ export {
   clearServerPortPointer,
 } from "./core/global-config.js";
 export type { HubProjectEntry, HubRegistry } from "./core/types.js";
+
+// The other apps on this Mac that know the same projects, and a project's place in them.
+export { neighbourApps, placeOf } from "./core/neighbours.js";
+export type { NeighbourApp } from "./core/neighbours.js";

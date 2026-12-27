@@ -13,6 +13,9 @@ task store the [agents](../concepts/agents.md) and CLI read and write — a
 Kanban board, per-task detail, the agent / module registry, your flow editor,
 and a real-time activity feed of what Claude is doing right now.
 
+A project that keeps no tasks here has no board. Its start page shows the flow
+it works with instead, see [without tasks](./views.md#without-tasks).
+
 Nothing on the dashboard is a separate database. Every panel reads the JSON
 under your project's task store, so what you see is always what the CLI sees.
 

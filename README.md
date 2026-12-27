@@ -96,7 +96,7 @@ insight-flow ui --port 8080  # Custom port
 The built-in dev server:
 
 - Serves task JSON as a REST API (`/api/work-tasks`, `/api/work-tasks/:file`)
-- Renders a Kanban board, stats, timeline, task-detail pages, the flow map + flow editor, and the module/agent browser
+- Renders a Kanban board, stats, timeline, task-detail pages, the flow map + flow editor, and the module/agent browser. A project that keeps its tasks elsewhere has no board: its start page shows the flow it works with
 - Watches the tracker directory (`insightFlow/workTasks/`, legacy `workTasks/`) for changes and live-reloads over a native Server-Sent Events (SSE) channel (`/sse`)
 - Auto-opens the browser
 

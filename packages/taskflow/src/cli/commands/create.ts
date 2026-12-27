@@ -2,7 +2,7 @@ import { mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import type { MasterFile, TaskflowConfig, ParsedArgs } from "../../core/types.js";
 import { jsonFileStorage } from "../../core/storage-port.js";
-import { getWorkDir, now } from "../../core/storage.js";
+import { getMasterPath, getWorkDir, movedText, now } from "../../core/storage.js";
 import { resolveProjectRoot } from "../../core/paths.js";
 import { resolvePackageAsset } from "../../core/paths.js";
 import { renderTemplate } from "../../core/spec.js";
@@ -137,6 +137,17 @@ export function cmdCreate(config: TaskflowConfig, master: MasterFile, opts: Pars
   const title = opts.title as string;
   if (!title) {
     console.error("--title is required");
+    process.exit(1);
+  }
+  // The tasks live elsewhere now, so one made here would be lost to whoever looks for it there.
+  if (master.meta.movedTo) {
+    const to = master.meta.movedTo;
+    const how =
+      to === "tasks" ? " Create it there: with the tool create_task, or `tasks add`." : "";
+    console.error(
+      `${movedText(to)}${how}\n` +
+        `To use insight-flow's tracker again, remove "movedTo" from ${getMasterPath(config)}.`,
+    );
     process.exit(1);
   }
   // Resolved before anything is written so a bad --chain leaves no folder behind.

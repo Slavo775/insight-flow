@@ -122,6 +122,7 @@ export function ProjectCard({
   taskText,
   muted,
   onToggleMute,
+  links,
   action,
 }: {
   label: string;
@@ -129,6 +130,8 @@ export function ProjectCard({
   taskText: string;
   muted: boolean;
   onToggleMute: () => void;
+  /** Links to the same project in other apps. */
+  links?: ReactNode;
   /** The Open link (online) or Start button (offline). */
   action: ReactNode;
 }) {
@@ -143,6 +146,7 @@ export function ProjectCard({
         <Task title={taskText}>{taskText}</Task>
       </Middle>
       <Actions>
+        {links}
         <BellBtn
           type="button"
           $on={!muted}

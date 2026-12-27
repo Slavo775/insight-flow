@@ -1,4 +1,5 @@
 import type { PublicProjectEntry } from "../types.js";
+import type { NeighbourApp } from "../../core/neighbours.js";
 
 // N231 — the master overview's HTTP calls. All routes are the existing master
 // server endpoints (no backend changes): GET /api/hub/projects (initial list),
@@ -7,6 +8,18 @@ import type { PublicProjectEntry } from "../types.js";
 
 async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
+}
+
+/** The other apps on this Mac, and where each project is in them, by its registry id. */
+export interface Neighbours {
+  apps: NeighbourApp[];
+  places: Record<string, string>;
+}
+
+export async function fetchNeighbours(): Promise<Neighbours> {
+  const res = await fetch("/api/hub/neighbours");
+  if (!res.ok) throw new Error(`neighbours: ${res.status}`);
+  return json<Neighbours>(res);
 }
 
 export async function fetchProjects(): Promise<PublicProjectEntry[]> {
@@ -83,6 +96,11 @@ export async function startProject(id: string): Promise<StartResult> {
     method: "POST",
   });
   return json<StartResult>(res);
+}
+
+export async function stopProject(id: string): Promise<{ stopped?: boolean; error?: string }> {
+  const res = await fetch(`/api/hub/projects/${encodeURIComponent(id)}/stop`, { method: "POST" });
+  return json(res);
 }
 
 export interface FsEntry {

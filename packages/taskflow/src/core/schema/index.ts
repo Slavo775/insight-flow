@@ -185,6 +185,7 @@ export const MasterFileSchema = z.object({
     currentTaskId: z.string().nullable().default(null),
     nextIncidentId: z.number().int().min(1).default(1),
     shards: z.array(z.string().regex(/^tasks-N\d{2,}-N\d{2,}\.json$/)),
+    movedTo: z.string().min(1).max(40).optional(),
   }),
 });
 

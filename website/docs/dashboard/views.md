@@ -42,6 +42,27 @@ Activity** and **Status Transitions** tabs (see [Activity feed](#activity-feed)
 below). If the engine is off, a chip explains how to enable it in
 [`taskflow.config.json`](../configuration.md).
 
+### Without tasks
+
+A project without tasks in insight-flow has no board. The landing page shows the
+flow it works with as a map of its agents, with links to edit or change it, and the
+agent activity below. That is how a new project looks, and also one that keeps its
+tasks elsewhere.
+
+The **Tasks** app for macOS can move a project's tasks out of insight-flow. The
+tracker that stays behind is empty, and its `master.json` says
+`"movedTo": "tasks"`. The landing page then says where the tasks are, and
+`insight-flow create` makes none and points there. Remove `movedTo` to use the
+tracker again.
+
+### In other apps
+
+When the Tasks app or AI Session Lab (0.6 or newer) is on the same Mac, the
+landing page has a button that opens this project there: its tasks, or the
+sessions of Claude Code in it. The hub has the same links on every project.
+insight-flow only looks whether the apps are installed. The links show in a browser
+on that Mac alone, not on a phone that opens the hub.
+
 ---
 
 ## Task detail

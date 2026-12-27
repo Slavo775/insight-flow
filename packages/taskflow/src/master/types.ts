@@ -29,6 +29,8 @@ export interface MasterProjectState {
   currentTaskTitle: string | null;
   currentTaskStatus: string | null;
   taskCounts: Record<string, number>;
+  /** The title of the flow that the project works with. Absent from older project servers. */
+  flow?: string;
   recentActivity: object[];
   claudeStatus?: ClaudeProjectStatus;
 }

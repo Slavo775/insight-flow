@@ -58,12 +58,15 @@ the lock path.
 into two sections:
 
 - **Running** projects — each with an **`Open →`** button that takes you to the
-  project's dashboard at `/project/<id>/` (served through the hub, same origin).
+  project's dashboard at `/project/<id>/` (served through the hub, same origin),
+  and a **`Stop`** button that ends its server.
 - **Stopped** projects — each with a **`Start →`** button that spawns the
   project's dashboard and, once it's live, navigates you straight to it.
 
-Each card shows the project's current task, task-count chips, a mini activity
-feed, and a live Claude-status badge. A section hides itself when empty. The top
+Each card shows the project's current task, or the flow it works with when it has
+none, and a live Claude-status badge. On a Mac with the
+[Tasks app or AI Session Lab](../dashboard/views.md#in-other-apps), it also links
+to the same project there. A section hides itself when empty. The top
 bar has **`↻ Refresh`** (re-probe liveness), **`+ New project`**, and a **`⚙`**
 settings popover for notification toggles.
 
@@ -373,6 +376,8 @@ unknown path returns `404`.
 | `GET` | `/api/hub/live?id&token` | Liveness stream | per-project token |
 | `POST` | `/api/hub/refresh` | On-demand health probe | trusted-action |
 | `POST` | `/api/hub/projects/:id/start` | Spawn a stopped dashboard | trusted-action |
+| `POST` | `/api/hub/projects/:id/stop` | End a running dashboard, wherever it was started | trusted-action |
+| `GET` | `/api/hub/neighbours` | The [other apps](../dashboard/views.md#in-other-apps) on this Mac, and each project's place in them | trusted-action + loopback-only |
 | `GET` | `/manifest.webmanifest`, `/icon*.svg` | PWA manifest + icons | — |
 | `GET` | `/sw.js`, `/hub-notify.js` | Service worker + notify client | — |
 | `GET` | `/sounds/*.mp3` | Notification sounds | — |
@@ -396,7 +401,7 @@ Two layers:
 - **Runtime state** — an in-memory map (`master/registry.ts`) holding each
   project's live url, token, online flag, and `MasterProjectState`
   (`currentTaskId`, `currentTaskTitle`, `currentTaskStatus`, `taskCounts`,
-  `recentActivity`, `claudeStatus`). Seeded from `hub.json` on boot, so
+  `flow`, `recentActivity`, `claudeStatus`). Seeded from `hub.json` on boot, so
   registered projects show up (offline) before their dashboards start.
 
 The client-facing projection (`toPublicView`) drops `token`, `url`, and `path`.

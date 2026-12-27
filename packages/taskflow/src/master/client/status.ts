@@ -14,13 +14,14 @@ export function effectiveClaudeStatus(p: PublicProjectEntry): string | null {
   return isProjectLive(p.lastSeenAt) ? (p.state.claudeStatus ?? null) : null;
 }
 
-/** The current-task line shown under the project name (Lovable: plain muted text). */
+/** The line under the project name: its current task, or the flow it works with (Lovable: plain muted text). */
 export function taskText(p: PublicProjectEntry): string {
   const s = p.state;
   if (s.currentTaskId) {
     return s.currentTaskTitle ? `${s.currentTaskId} — ${s.currentTaskTitle}` : s.currentTaskId;
   }
-  return p.online ? "No active task" : "Server is offline";
+  if (!p.online) return "Server is offline";
+  return s.flow ? `Flow: ${s.flow}` : "No active task";
 }
 
 /** The project shown in the "Currently working on" hero: the first live, active one. */

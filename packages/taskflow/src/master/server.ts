@@ -26,6 +26,7 @@ import { readHubRegistry, assignHubPort } from "../core/global-config.js";
 import { resolvePackageAsset } from "../core/paths.js";
 import { appendLog, readMerged, countByLevel } from "../core/log-store.js";
 import { LogInputSchema } from "../core/schema/index.js";
+import { neighbourApps, placeOf } from "../core/neighbours.js";
 import { SseTransport } from "../core/transport.js";
 import {
   sendJson,
@@ -36,6 +37,7 @@ import {
   isLoopbackHost,
   isLoopbackUrl,
   isHostTrusted,
+  isLoopbackPeer,
   isTrustedLocalRequest,
   isTrustedActionRequest,
   isTopLevelNavigation,
@@ -1326,6 +1328,22 @@ export async function startMasterServer(
         return;
       }
 
+      // GET /api/hub/neighbours — the other apps on this Mac that know the same projects, and
+      // where each project is, by its registry id. A project's folder is in it, so it has its own
+      // route and stays out of the public view (N219), and only this computer gets an answer:
+      // a link to an app here is of no use on another device.
+      if (req.method === "GET" && url.pathname === "/api/hub/neighbours") {
+        if (!isTrustedActionRequest(req) || !isLoopbackPeer(req)) {
+          sendJson(res, 403, { error: "request refused" });
+          return;
+        }
+        const places = registry
+          .getAll()
+          .flatMap((entry) => (entry.path ? [[entry.id, placeOf(entry.path)]] : []));
+        sendJson(res, 200, { apps: neighbourApps(), places: Object.fromEntries(places) });
+        return;
+      }
+
       // N214 — GET /api/hub/live?id&token — the passive liveness channel. While
       // this SSE connection is open the project is `online`; on close → offline.
       // No polling: liveness is the connection's lifetime.
@@ -1474,6 +1492,40 @@ export async function startMasterServer(
         } finally {
           startingProjects.delete(entry.id);
         }
+      }
+
+      // POST /api/hub/projects/:id/stop — ends a project's dashboard server. The hub asks it to
+      // stop, with the token that only the two of them know, and waits until it is gone.
+      const stopMatch = /^\/api\/hub\/projects\/([^/]+)\/stop$/.exec(url.pathname);
+      if (req.method === "POST" && stopMatch) {
+        if (!isTrustedActionRequest(req)) {
+          sendJson(res, 403, { error: "request refused" });
+          return;
+        }
+        const entry = registry.getById(stopMatch[1]);
+        if (!entry) {
+          sendJson(res, 404, { error: "unknown project" });
+          return;
+        }
+        if (entry.online && entry.url) {
+          const told = await fetch(
+            `${entry.url}/hub/stop?token=${encodeURIComponent(entry.token)}`,
+            { method: "POST", signal: AbortSignal.timeout(3000) },
+          ).catch(() => null); // it may be gone before it has answered
+          if (told && !told.ok) {
+            sendJson(res, 409, {
+              error: "this project's server is an older version, stop it where it was started",
+            });
+            return;
+          }
+          for (let i = 0; i < 40 && entry.online; i++) await new Promise((r) => setTimeout(r, 100));
+          if (entry.online) {
+            sendJson(res, 504, { error: "the project's server did not stop in time" });
+            return;
+          }
+        }
+        sendJson(res, 200, { stopped: true });
+        return;
       }
 
       // N217 — GET /manifest.webmanifest + app icons (the installable PWA).

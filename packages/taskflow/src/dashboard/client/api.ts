@@ -1,4 +1,5 @@
 import type { Task, FlowStatus } from "./lib.js";
+import type { NeighbourApp } from "./neighbours.js";
 import { apiFetch } from "./base.js";
 
 export interface ShardResponse {
@@ -6,7 +7,7 @@ export interface ShardResponse {
 }
 
 export interface MasterResponse {
-  meta?: { currentTaskId?: string | null };
+  meta?: { currentTaskId?: string | null; movedTo?: string };
 }
 
 /**
@@ -40,6 +41,18 @@ export async function fetchShard(name: string): Promise<Task[]> {
 
 export async function fetchMaster(): Promise<MasterResponse> {
   const res = await apiFetch("/api/work-tasks/master.json");
+  return res.json();
+}
+
+export interface NeighboursResponse {
+  apps: NeighbourApp[];
+  place: string;
+}
+
+/** The other apps on this Mac that have this project too. */
+export async function fetchNeighbours(): Promise<NeighboursResponse> {
+  const res = await apiFetch("/api/neighbours");
+  if (!res.ok) throw new Error("Failed to look for other apps (" + res.status + ")");
   return res.json();
 }
 

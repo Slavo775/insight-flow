@@ -65,7 +65,7 @@ export function Nav({
   onQuery,
 }: {
   projectName: string;
-  // N258 — the header search filters the board; optional so Nav renders standalone.
+  // N258 — the header search filters the board, so it is only there with one.
   query?: string;
   onQuery?: (value: string) => void;
 }) {
@@ -117,14 +117,16 @@ export function Nav({
         </nav>
       }
     >
-      <div style={{ width: 220, maxWidth: "40vw" }}>
-        <SearchInput
-          value={query}
-          onChange={(e) => onQuery?.(e.target.value)}
-          placeholder="Search tasks…"
-          aria-label="Search tasks"
-        />
-      </div>
+      {onQuery ? (
+        <div style={{ width: 220, maxWidth: "40vw" }}>
+          <SearchInput
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder="Search tasks…"
+            aria-label="Search tasks"
+          />
+        </div>
+      ) : null}
       {/* Settings gear → the server-rendered /config page. Full-document anchor via
           apiUrl() (keeps the /p/<id>/ proxy prefix); a react-router Link would
           pushState to a non-existent route and blank the page. */}

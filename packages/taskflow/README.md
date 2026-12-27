@@ -155,6 +155,18 @@ When you run `insight-flow` (or `insight-flow ui`):
 3. The dashboard reads task state (`insightFlow/workTasks/*.json`, legacy `workTasks/*.json`) via `/api/work-tasks*`.
 4. A native Server-Sent Events (SSE) stream on `/sse` pushes file-change events so the UI updates live as you (or AI agents) edit tasks.
 
+### Tasks in another app
+
+insight-flow can be there for the agents, modules and flows alone. The **Tasks** app for macOS can move a project's tasks out of `insightFlow/workTasks/`. It leaves an empty tracker whose `master.json` says `"movedTo": "tasks"`. From then on:
+
+- The dashboard has no board. Its start page shows the flow of the project, its agents, and the activity.
+- `insight-flow create` makes no task and says where to create it.
+- Agents of the Delivery flow work with the tasks through the tools of that app.
+
+Remove `movedTo` to use insight-flow's tracker again. Projects that keep their tasks here work as before.
+
+When Tasks or AI Session Lab (0.6 or newer) is on the same Mac, the dashboard and the hub link to the same project in it. The links show only on that Mac, and nothing about it is sent anywhere.
+
 ### Notifications: view through the hub
 
 Browser notifications and sounds (a task changed status, Claude finished, a permission is needed) are fired **only by the hub** — the multi-project overview that `insight-flow ui` auto-starts on `http://localhost:6100`. Open your projects **through the hub** (it reverse-proxies each project under a single origin) so one service worker and one notification permission cover every project, and notifications keep working while the tab is backgrounded or the hub is installed as a PWA.

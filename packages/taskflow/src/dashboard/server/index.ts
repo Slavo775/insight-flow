@@ -92,6 +92,7 @@ import {
   restoreMcpServer,
 } from "../../agents/emit.js";
 import { resolveProjectRoot } from "../../core/paths.js";
+import { neighbourApps, placeOf } from "../../core/neighbours.js";
 import { writeServerPortPointer, clearServerPortPointer } from "../../core/global-config.js";
 import {
   readSecrets,
@@ -156,6 +157,16 @@ function currentFlowId(flows: Record<string, unknown>): string {
     // An unreadable config is reported elsewhere.
   }
   return DEFAULT_PROJECT.id;
+}
+
+/** What the project's flow is called, for the hub: it says something also where there are no tasks. */
+function currentFlowTitle(): string | undefined {
+  try {
+    const flows = mergedProjectsView();
+    return flows[currentFlowId(flows)]?.title;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -587,6 +598,7 @@ function buildProjectState(
     currentTaskTitle,
     currentTaskStatus,
     taskCounts,
+    flow: currentFlowTitle(),
     recentActivity: activity.getRecentEvents().slice(-50),
     // N227 — the authoritative agent status so the master overview renders the
     // same value as the dashboard instead of re-deriving it from recentActivity.
@@ -927,6 +939,24 @@ export function startServer(config: TaskflowConfig, port?: number): void {
       return;
     }
 
+    // POST /hub/stop — the hub's "Stop" button: ends this server the way Ctrl+C does. Gated like
+    // /hub/reregister below, and it takes the token that the hub gave this project, so nothing
+    // else on this computer ends it by accident.
+    if (url.pathname === "/hub/stop" && req.method === "POST") {
+      const site = req.headers["sec-fetch-site"];
+      if (!isLoopbackPeer(req) || req.headers.origin || (site && site !== "none")) {
+        sendJson(res, 403, { error: "request refused" });
+        return;
+      }
+      if (!masterToken || url.searchParams.get("token") !== masterToken) {
+        sendJson(res, 401, { error: "bad token" });
+        return;
+      }
+      res.on("finish", () => process.kill(process.pid, "SIGTERM"));
+      sendJson(res, 200, { stopping: true });
+      return;
+    }
+
     // N219 — POST /hub/reregister: the master's boot handshake (Diagram 1) asks
     // this project to register itself. We run the real re-register (single-flight
     // + throttled, restarts liveness); a standalone project — or one whose master
@@ -1060,6 +1090,12 @@ export function startServer(config: TaskflowConfig, port?: number): void {
         "</body></html>";
       res.writeHead(200, htmlHeaders(masterOrigin));
       res.end(iframeHtml);
+      return;
+    }
+
+    // The same project in the other apps on this Mac, for the links on the start page.
+    if (url.pathname === "/api/neighbours" && (req.method ?? "GET") === "GET") {
+      sendJson(res, 200, { apps: neighbourApps(), place: placeOf(resolveProjectRoot()) });
       return;
     }
 

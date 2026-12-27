@@ -74,6 +74,12 @@ export function saveShard(workDir: string, shardFile: string, data: ShardFile): 
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
 }
 
+/** Where the tasks of a project are when `movedTo` in its master.json says that they are not here. */
+export function movedText(to: string): string {
+  const where = to === "tasks" ? "the Tasks app" : `"${to}"`;
+  return `This project keeps its tasks in ${where}, and none in insight-flow.`;
+}
+
 export function parseTaskNum(id: string): number {
   return parseInt(id.replace(/^N/, ""), 10);
 }
@@ -90,7 +96,11 @@ export function loadTaskById(
   const shard = loadShard(workDir, shardFile);
   const task = shard.tasks.find((t) => t.id === id);
   if (!task) {
-    throw new Error(`Task ${id} not found in ${shardFile}`);
+    const { movedTo } = master.meta;
+    const why = movedTo
+      ? `${movedText(movedTo)} Look for ${id} there`
+      : `not found in ${shardFile}`;
+    throw new Error(`Task ${id}${movedTo ? ": " : " "}${why}`);
   }
   return { task, shard, shardFile };
 }
