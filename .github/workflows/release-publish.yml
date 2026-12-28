@@ -7,17 +7,16 @@ name: release-publish
 #
 # Two entry points, both trusted (never `pull_request`, so OIDC is never exposed
 # to untrusted fork code):
-#   - `release: published` — the primary path. release-please cuts the release
-#     with a bot token (N250), so the event fires and lands here; a
-#     human-published GitHub release lands here too.
-#   - `workflow_dispatch` — manual fallback: run this workflow by hand from the
-#     Actions tab to publish the current default branch. Still gated by the
-#     `npm-publish` environment approval below.
+#   - `workflow_dispatch` — the primary path. release-please.yml starts it on the
+#     tag of the release it has just made. By hand, from the Actions tab, it
+#     publishes the current default branch.
+#   - `release: published` — a GitHub release that a person published.
+# Both are still gated by the `npm-publish` environment approval below.
 #
 # N250 — a `workflow_call` entry was removed: chaining from release-please.yml
 # made the OIDC token's top-level workflow that file (not this one), so npm minted
-# no token and publish failed with ENEEDAUTH. The bot-token release event avoids
-# the chain entirely and keeps this workflow as the OIDC identity.
+# no token and publish failed with ENEEDAUTH. A dispatch is a run of its own, so
+# this workflow stays the OIDC identity.
 
 on:
   release:

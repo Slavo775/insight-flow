@@ -15,10 +15,9 @@ release-please.yml ──► opens/updates a "Release PR" (bumps version, edits
         │
         ▼
 release-please tags vX.Y.Z + creates the GitHub Release
-        │
+        │              and starts the publish workflow on that tag
         ▼
-release-publish.yml (on: release published) ──► build ──► npm publish
-                                                 (OIDC + provenance)
+release-publish.yml ──► build ──► npm publish (OIDC + provenance)
 ```
 
 ## One-time setup (human — do this once before the first automated publish)
@@ -38,14 +37,22 @@ release-publish.yml (on: release published) ──► build ──► npm publis
    GitHub → **Settings → Code security** → enable *Secret scanning*,
    *Push protection*, and *Dependabot alerts*.
 
-No `NPM_TOKEN` secret is needed — OIDC handles auth.
+4. **Let the workflow open the Release PR.**
+   GitHub → **Settings → Actions → General** → *Workflow permissions* → tick
+   *Allow GitHub Actions to create and approve pull requests*.
+
+No secret is needed: neither an `NPM_TOKEN`, because OIDC handles auth, nor a
+personal access token, because release-please works with the default
+`GITHUB_TOKEN`.
 
 ## Normal release (after setup)
 
 1. Land normal conventional commits on `main` (`feat:`, `fix:`, etc.).
 2. release-please keeps a **Release PR** open. When you're ready, **merge it**.
-3. That tags the release and publishes the GitHub Release, which triggers
-   `release-publish.yml`. Approve the `npm-publish` environment if prompted.
+   Its checks wait for *Approve workflows to run*, because a workflow opened it.
+3. That tags the release, publishes the GitHub Release and starts
+   `release-publish.yml` on the tag. Approve the `npm-publish` environment if
+   prompted.
 4. Confirm: `npm view insight-flow version` shows the new version with a
    provenance badge on npmjs.com.
 
@@ -70,8 +77,8 @@ gh release create v2.0.0 \
   --notes "See packages/taskflow/CHANGELOG.md [2.0.0]"
 ```
 
-Publishing that release triggers `release-publish.yml` → npm publish (OIDC +
-provenance). From the next change onward, release-please takes over fully: it sees
+Publishing that release by hand triggers `release-publish.yml` → npm publish (OIDC
++ provenance). From the next change onward, release-please takes over fully: it sees
 the `v2.0.0` tag as the baseline and opens normal Release PRs for `2.0.1` / `2.1.0`
 / etc.
 
@@ -88,23 +95,24 @@ the `v2.0.0` tag as the baseline and opens normal Release PRs for `2.0.1` / `2.1
 
 ## Security notes (public repo)
 
-- `release-publish.yml` triggers on `release: published` **and**
-  `workflow_dispatch` (a manual fallback) — never on `pull_request`, so secrets /
-  OIDC are never exposed to fork PRs. The job's **Guard publish ref** step (N276)
-  refuses to publish unless the ref is the matching `v<version>` tag, or a manual
-  dispatch on `main` — so a dispatch from a feature branch cannot ship.
+- `release-publish.yml` triggers on `workflow_dispatch` (release-please.yml starts
+  it on the new tag, or you by hand) **and** `release: published` — never on
+  `pull_request`, so secrets / OIDC are never exposed to fork PRs. The job's
+  **Guard publish ref** step (N276) refuses to publish unless the ref is the
+  matching `v<version>` tag, or a manual dispatch on `main` — so a dispatch from a
+  feature branch cannot ship.
 - The publish job runs the test suite and a pack sanity check (required files
   present, no zero-byte binaries) **before** `npm publish` (N276).
 - Workflows default to `permissions: contents: read`; jobs elevate only what they
-  need (`id-token: write` for OIDC on the publish/deploy jobs, `contents: write` +
-  `pull-requests: write` for release-please). `docs.yml` grants `pages`/`id-token`
-  on its **deploy** job only, not to the dependency-installing build job (N276).
+  need (`id-token: write` for OIDC on the publish/deploy jobs, `contents: write`,
+  `pull-requests: write` and `actions: write` for release-please). `docs.yml`
+  grants `pages`/`id-token` on its **deploy** job only, not to the
+  dependency-installing build job (N276).
 - Third-party actions are pinned to a commit SHA in `ci.yml`, `docs.yml`,
   `release-publish.yml` and `release-please.yml`.
-- `RELEASE_PLEASE_TOKEN` is a PAT/GitHub App token. A fine-grained PAT expires
-  within a year; `release-please.yml` fails loudly if the secret is empty, but
-  **set a calendar reminder to rotate it** — an expired token silently stops
-  release PRs from appearing.
+- No long-lived token is stored. `release-please.yml` uses the `GITHUB_TOKEN` of its
+  own run, which ends with the run, so there is nothing to rotate. A
+  `RELEASE_PLEASE_TOKEN` secret from before can be deleted.
 - Enable Dependabot alerts + security updates and secret scanning (step 3 above);
   `.github/dependabot.yml` opens the update PRs once alerts are on. CI (`ci.yml`)
   runs typecheck + lint + tests on every PR — make it a **required** status check
