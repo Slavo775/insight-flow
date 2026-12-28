@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { deriveCommandName, fetchAtWork, fetchProject, type ProjectDto } from "./api.js";
+import { AgentsPanel } from "./AgentsPanel.js";
 import { AtWorkList, useWhileSeen, type AtWorkView } from "./AtWorkList.js";
 import { Text } from "./components/index.js";
 import { FlowMap } from "./components/FlowMap.js";
@@ -105,6 +106,9 @@ export function FlowHome({ movedTo }: { movedTo: string | null }) {
       )}
       <Map>
         <FlowMap project={flow} highlightNodes={workingNodes(flow, sessions)} />
+      </Map>
+      <Map>
+        <AgentsPanel />
       </Map>
     </Panel>
   );

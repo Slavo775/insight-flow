@@ -27,6 +27,7 @@ import type { z } from "zod";
 import { AgentModuleSchema, ComposedAgentSchema, deriveCommandName } from "../core/schema/index.js";
 import type { AgentHandover } from "../core/flow-status.js";
 import type { InputMeta } from "../core/inputs.js";
+import { lessonsFor, lessonsText, type Tuning } from "../core/tuning.js";
 
 import security from "./modules/security.json";
 import enforcement from "./modules/enforcement.json";
@@ -246,9 +247,41 @@ export interface AgentArtifacts {
     content: string;
     tools?: string[];
     model?: string;
+    /** What the project sets for it (core/tuning.ts). Claude Code reads both. */
+    effort?: string;
+    cacheTtl?: string;
     readonly?: boolean;
     background?: boolean;
   }[];
+}
+
+/**
+ * The same artifacts with what the project sets for its agents. Lessons go to the end of an
+ * agent's text. The model, the effort and the cache are settings that only a subagent has.
+ */
+export function tuneArtifacts(art: AgentArtifacts, tuning: Tuning): AgentArtifacts {
+  if (!Object.keys(tuning).length) return art;
+  const taught = (text: string, name: string): string => {
+    const lessons = lessonsText(lessonsFor(tuning, name));
+    if (!lessons) return text;
+    // What a person types after a command stays the last thing in it.
+    const args = /\n\n\$ARGUMENTS\s*$/.exec(text)?.[0] ?? "";
+    return `${text.slice(0, text.length - args.length).trimEnd()}\n\n${lessons}${args}`;
+  };
+  return {
+    ...art,
+    commands: art.commands.map((c) => ({ ...c, body: taught(c.body, c.name) })),
+    subagents: art.subagents.map((s) => {
+      const { model, effort, cacheTtl } = tuning[s.name] ?? {};
+      return {
+        ...s,
+        content: taught(s.content, s.name),
+        ...(model && { model }),
+        ...(effort && { effort }),
+        ...(cacheTtl && { cacheTtl }),
+      };
+    }),
+  };
 }
 
 /**

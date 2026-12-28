@@ -289,7 +289,7 @@ test("the overview has the list and the switch, without folders, and only for it
     join(dir, "hub.json"),
     JSON.stringify({ projects: [{ ...project, registeredAt: new Date().toISOString() }] }),
   );
-  const port = 21000 + Math.floor(Math.random() * 9000);
+  const port = 9800 + Math.floor(Math.random() * 100);
   const hub = spawn(process.execPath, [CLI, "master", "--port", String(port)], {
     cwd: home,
     env,

@@ -241,5 +241,9 @@ export type { HubProjectEntry, HubRegistry } from "./core/types.js";
 // The other apps on this Mac that know the same projects, and a project's place in them.
 export { neighbourApps, placeOf } from "./core/neighbours.js";
 export { atWork, taskIn, whereIs, type AtWork } from "./core/at-work.js";
+export { agentCards, projectAgents, type AgentCard } from "./agents/agent-cards.js";
+export { givenUp, takeSuggestion, tuneAgent, withSuggestion } from "./agents/learn.js";
+export { askLab, type LabReport } from "./core/lab.js";
+export { lessonsFor, readTuning, type AgentTuning, type Tuning } from "./core/tuning.js";
 export { atWorkProfiles, switchAtWork, type AtWorkProfile } from "./agents/at-work-hooks.js";
 export type { NeighbourApp } from "./core/neighbours.js";

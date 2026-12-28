@@ -5,6 +5,7 @@
 import {
   collectArtifacts,
   composeAgent,
+  tuneArtifacts,
   withFlowIdentity,
   type AgentArtifacts,
 } from "./compose.js";
@@ -12,6 +13,8 @@ import { applyArtifacts, uninstallTarget, type EmitReport } from "./emit.js";
 import { mergedComposedAgents, mergedModuleRegistry, mergedProjects } from "./user-registry.js";
 import { deriveCommandName } from "../core/schema/index.js";
 import { readSecrets, ensureMcpGitignored } from "../core/secrets.js";
+import { resolveProjectRoot } from "../core/paths.js";
+import { readTuning } from "../core/tuning.js";
 import { resolveTrigger, type AgentHandover } from "../core/flow-status.js";
 import {
   scanPlaceholders,
@@ -58,10 +61,13 @@ export function flowHandoversByAgent(flow: Project): Map<string, AgentHandover[]
   return out;
 }
 
-/** The artifacts a flow implies: its agents' contributions + its install list. */
-export function flowArtifacts(flow: Project): AgentArtifacts {
-  const agents = mergedComposedAgents();
-  const registry = mergedModuleRegistry();
+/**
+ * The artifacts a flow implies: its agents' contributions + its install list, with what the
+ * project sets for its agents.
+ */
+export function flowArtifacts(flow: Project, root = resolveProjectRoot()): AgentArtifacts {
+  const agents = mergedComposedAgents(root);
+  const registry = mergedModuleRegistry(root);
   const out = emptyArtifacts();
   // N149 — per-agent flow edge handovers, folded into each agent's command body.
   const handovers = flowHandoversByAgent(flow);
@@ -97,7 +103,7 @@ export function flowArtifacts(flow: Project): AgentArtifacts {
     out.commands.push(...a.commands);
     out.subagents.push(...a.subagents);
   }
-  return out;
+  return tuneArtifacts(out, readTuning(root));
 }
 
 /** The deduped, ordered install plan for a flow (mcp → hooks → skills). */
@@ -241,20 +247,25 @@ export function targetTitle(t: InstallTarget): string | null {
  * module contributes its single artifact (bundles expand). Unknown ids and
  * non-installable module kinds throw.
  */
-export function targetArtifacts(t: InstallTarget): AgentArtifacts {
-  const art = allArtifacts(t);
+export function targetArtifacts(t: InstallTarget, root = resolveProjectRoot()): AgentArtifacts {
+  const art =
+    t.kind === "flow"
+      ? flowArtifactsOf(t.id, root)
+      : tuneArtifacts(oneArtifacts(t, root), readTuning(root));
   return t.hooks === false ? { ...art, hooks: [] } : art;
 }
 
-function allArtifacts(t: InstallTarget): AgentArtifacts {
-  if (t.kind === "flow") {
-    const flow = mergedProjects()[t.id];
-    if (!flow) throw new UnknownTargetError(`unknown flow '${t.id}'`);
-    return flowArtifacts(flow);
-  }
-  const registry = mergedModuleRegistry();
+function flowArtifactsOf(id: string, root: string): AgentArtifacts {
+  const flow = mergedProjects(root)[id];
+  if (!flow) throw new UnknownTargetError(`unknown flow '${id}'`);
+  return flowArtifacts(flow, root);
+}
+
+/** Those of one agent or one module. */
+function oneArtifacts(t: InstallTarget, root: string): AgentArtifacts {
+  const registry = mergedModuleRegistry(root);
   if (t.kind === "agent") {
-    const def = mergedComposedAgents()[t.id];
+    const def = mergedComposedAgents(root)[t.id];
     if (!def) throw new UnknownTargetError(`unknown agent '${t.id}'`);
     const out = collectArtifacts(def, registry);
     // N174 — collectArtifacts only emits the prompt when the agent opted into
@@ -333,7 +344,7 @@ export function executeInstall(
   projectRoot: string,
   opts: { values?: Record<string, string>; force?: boolean; onWarn?: (msg: string) => void } = {},
 ): EmitReport[] {
-  const art = targetArtifacts(t); // throws Unknown/NotInstallable
+  const art = targetArtifacts(t, projectRoot); // throws Unknown/NotInstallable
   const values = resolveInstallValues(art, projectRoot, opts.values ?? {});
   // N273 (A15) — when a secret `${VAR}` is substituted into an MCP server config,
   // that plaintext value lands in `.mcp.json`, so gitignore it. Review #6: trigger

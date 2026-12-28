@@ -1,8 +1,10 @@
 // N93 — /agent and /agent/:id. Sidebar: the composed agents with pretty
-// titles. Content: AgentDetail (header + interactive composition map).
-import { Navigate, useParams } from "react-router-dom";
+// titles. Content: the agents that this project works with, or one definition
+// (header + interactive composition map).
+import { useParams } from "react-router-dom";
 import styled from "styled-components";
 import { AgentDetail } from "./AgentDetail.js";
+import { AgentsPanel } from "./AgentsPanel.js";
 import { SideLayout } from "./components/SideLayout.js";
 import { MenuLink } from "./ModulesPage.js";
 import { useDashboardStore } from "./store.js";
@@ -26,13 +28,12 @@ export function AgentsPage() {
   if (error) return <Hint>Failed to load registry: {error}</Hint>;
   if (!registry) return <Hint>Loading registry…</Hint>;
 
-  if (!id && registry.agents.length) {
-    return <Navigate to={`/agent/${registry.agents[0].id}`} replace />;
-  }
-
   const agent = registry.agents.find((a) => a.id === id) ?? null;
 
   const sidebar = [
+    <MenuLink key="__here" to="/agent" end>
+      Of this project
+    </MenuLink>,
     <MenuLink key="__new" to="/agent/new">
       ＋ New agent
     </MenuLink>,
@@ -47,7 +48,9 @@ export function AgentsPage() {
     <>
       <Nav projectName={projectName} />
       <SideLayout title="Agents" sidebar={sidebar}>
-        {agent ? (
+        {!id ? (
+          <AgentsPanel />
+        ) : agent ? (
           <AgentDetail agent={agent} registry={registry} />
         ) : (
           <Hint>Unknown agent “{id}”.</Hint>

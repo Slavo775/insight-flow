@@ -420,6 +420,12 @@ USER-SPACE CUSTOMIZATION
   - User-space registries hold custom modules / agents / projects (under insightFlow/, eject/override shadows shipped defs).
   - CRUD API + dashboard forms author them (kind-specific module form for Claude + Cursor targets; agent composer add/remove/reorder).
 
+WHAT A PROJECT SETS (insightFlow/tuning.json)
+  - By the name that Claude Code knows an agent by, or "*" for all: model, effort, cacheTtl, lessons[].
+  - It is put on top of the composed artifacts on every install (tuneArtifacts), so shipped definitions stay as they are and their updates come through.
+  - Set by the person (Agents page, `insight-flow tune`) or taken from a proposal of AI Session Lab: GET /api/lab asks `aisess agents --json`, "Use it" writes the tuning, refreshes the flow and says `aisess rule <id> implement`.
+  - The agents of every project are published to ~/.insight-flow/agents.json (agent-cards.ts), which AI Session Lab reads.
+
 INSTALL PLAN (derived from a flow)
   - The install engine derives a full plan from a flow: which agents (as commands/skills) and modules (mcp/hook/skill) to write.
   - Executes with live SSE progress; supports templated ${VAR} inputs, overwrite diff + undo/rollback, and uninstall.

@@ -28,6 +28,7 @@ import { appendLog, readMerged, countByLevel } from "../core/log-store.js";
 import { LogInputSchema } from "../core/schema/index.js";
 import { neighbourApps, placeOf } from "../core/neighbours.js";
 import { atWork, isSameFolder, shownAtWork } from "../core/at-work.js";
+import { publishAgents } from "../agents/agent-cards.js";
 import { atWorkProfiles, refreshAtWork, switchAtWork } from "../agents/at-work-hooks.js";
 import { SseTransport } from "../core/transport.js";
 import {
@@ -1713,12 +1714,17 @@ export async function startMasterServer(
     else server.listen(config.port, onListen);
   });
 
-  // The script behind "At work now" starts the insight-flow that wrote it. After an update that
-  // has to be this one. While it is switched off, nothing is written.
-  try {
-    refreshAtWork();
-  } catch (err) {
-    console.error(`[hub] at work: ${(err as Error).message}`);
+  // A standalone hub has no projects and leaves ~/.insight-flow alone.
+  if (!config.standalone) {
+    // The script behind "At work now" starts the insight-flow that wrote it. After an update that
+    // has to be this one. While it is switched off, nothing is written.
+    try {
+      refreshAtWork();
+    } catch (err) {
+      console.error(`[hub] at work: ${(err as Error).message}`);
+    }
+    // Other tools get the agents of every project from one file. After an update they can be others.
+    setImmediate(() => publishAgents(readHubRegistry().map((p) => p.path)));
   }
 
   return {

@@ -70,6 +70,7 @@ import { cmdTrustHooks } from "./commands/trust-hooks.js";
 import { cmdLogActivity } from "./commands/log-activity.js";
 import { cmdLogEvent } from "./commands/log-event.js";
 import { cmdAtWork } from "./commands/at-work.js";
+import { cmdTune } from "./commands/tune.js";
 import { cmdMcp } from "./commands/mcp.js";
 import {
   parseCursorStdin,
@@ -108,6 +109,7 @@ function printHelp(): void {
   COMMANDS
     init [--flow delivery|default] [--force] [--examples] [--editor claude|cursor|all]  Initialize insight-flow in current project. A new project gets the Delivery flow (/task-leader runs a team); --flow default picks the step-by-step commands instead. (--force overwrites existing files; --examples adds commented config examples; --editor picks scaffolding targets, default auto-detect)
     use-flow <flow-id> [--force] [--no-hooks]  Switch this project to a flow: install it, bind new tasks to it, update CLAUDE.md. 'use-flow delivery' is the Leader and the team, 'use-flow default' the step-by-step commands. Run it again after an update of insight-flow
+    tune [<agent>] [--model m] [--effort e] [--cache 1h] [--lesson "..."] [--forget <n>] [--json]  What this project sets for its agents: list it, or change it for one ('*' for all). 'default' takes a setting back. It stays when the flow is installed again
     ui [--port 6006]                      Launch dashboard server
     master [--port 6100]                  Launch the multi-project overview server (folded in; formerly insight-flow-master)
     mcp                                   Run the composer MCP server over stdio (list/create/edit/install/uninstall/delete modules·agents·flows; chains: no install). Register in .mcp.json as { "command": "insight-flow", "args": ["mcp"] }
@@ -304,6 +306,8 @@ async function run(): Promise<void> {
     cmdLogEvent(config, opts);
   } else if (command === "at-work") {
     cmdAtWork(opts);
+  } else if (command === "tune") {
+    cmdTune(opts);
   } else if (command === "hook") {
     // N68: `insight-flow hook <RawClaudeHookEvent>` — sugar around
     // `insight-flow log-event <derived> --source hook --hook-name <raw>`.

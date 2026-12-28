@@ -8,7 +8,8 @@ import { deriveCommandName } from "../core/schema/index.js";
 import type { TaskflowConfig } from "../core/types.js";
 import { AGENT_ROLE_FILE_MAP } from "./agents.js";
 import type { EmitReport } from "./emit.js";
-import { foreignFiles, installedBuckets } from "./emit.js";
+import { foreignFiles, installedBuckets, installedHooks } from "./emit.js";
+import { currentFlow, publishAgents } from "./agent-cards.js";
 import { executeInstall, executeUninstall, flowArtifacts, targetBucketId } from "./flow-install.js";
 import { DEFAULT_PROJECT, DELIVERY_PROJECT } from "./project.js";
 import { renderCursorSkill } from "./init/providers/cursor.js";
@@ -23,7 +24,7 @@ export function flowSkills(flowId: string, projectDir?: string): SkillDef[] {
   const flow = mergedProjects(projectDir)[flowId];
   if (!flow) return [];
   const agents = Object.values(mergedComposedAgents(projectDir));
-  return flowArtifacts(flow).commands.map((c) => {
+  return flowArtifacts(flow, projectDir).commands.map((c) => {
     const def = agents.find((a) => deriveCommandName(a.id) === c.name);
     return {
       name: c.name,
@@ -146,7 +147,7 @@ export function switchFlow(
       `Unknown flow '${flowId}'. Known flows: ${Object.keys(mergedProjects(root)).join(", ")}`,
     );
   }
-  const foreign = opts.force ? [] : foreignFiles(root, flowArtifacts(flow));
+  const foreign = opts.force ? [] : foreignFiles(root, flowArtifacts(flow, root));
   if (foreign.length) throw new ForeignFilesError(flowId, foreign);
   const reports = executeInstall({ kind: "flow", id: flowId, hooks: opts.hooks }, root, {
     force: opts.force ?? false,
@@ -194,5 +195,17 @@ export function switchFlow(
       : flowSkills(DELIVERY_PROJECT.id, root)
   ).filter((s) => !skills.some((mine) => mine.name === s.name));
   if (team) ignoreInGit(root, [".worktrees/"]);
-  return { flow: flowId, reports, ...removeCommands(root, gone) };
+  const result = { flow: flowId, reports, ...removeCommands(root, gone) };
+  publishAgents([root]);
+  return result;
+}
+
+/**
+ * Brings the installed files of the project's own flow up to date, after somebody set
+ * something for one of its agents. A project that said no to the hooks still has none.
+ */
+export function refreshFlow(root: string): SwitchFlowResult {
+  const id = currentFlow(root).id;
+  const has = installedHooks(root, targetBucketId({ kind: "flow", id }));
+  return switchFlow(id, root, { hooks: has ? undefined : false });
 }

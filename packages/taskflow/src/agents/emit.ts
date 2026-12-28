@@ -441,9 +441,11 @@ function subagentFile(s: AgentArtifacts["subagents"][number]): string {
   // `tools` entries are schema-restricted to a safe token charset, so the comma
   // list (Claude's expected `tools:` format) can't break the frontmatter.
   if (s.model) fm.push(`model: ${JSON.stringify(s.model)}`);
+  if (s.effort) fm.push(`effort: ${s.effort}`);
   if (s.tools && s.tools.length) fm.push(`tools: ${s.tools.join(", ")}`);
   if (s.readonly !== undefined) fm.push(`readonly: ${s.readonly}`);
   if (s.background !== undefined) fm.push(`is_background: ${s.background}`);
+  if (s.cacheTtl) fm.push("experimental:", `  cacheTtl: ${s.cacheTtl}`);
   const body = s.content.endsWith("\n") ? s.content : s.content + "\n";
   return `---\n${fm.join("\n")}\n---\n\n${body}`;
 }
@@ -679,6 +681,12 @@ export function installedBuckets(projectRoot: string): Set<string> {
   const manifest: ManagedManifest = { agents: parsed.agents ?? {} };
   migrateBuckets(manifest);
   return new Set(Object.keys(manifest.agents));
+}
+
+/** Whether an install target brought hooks into the project. */
+export function installedHooks(projectRoot: string, bucketId: string): boolean {
+  const parsed = readJson<Partial<ManagedManifest>>(join(projectRoot, MANIFEST_PATH), {});
+  return Boolean(parsed.agents?.[bucketId]?.hooks?.length);
 }
 
 /**
