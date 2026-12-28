@@ -69,6 +69,7 @@ import { cmdNotify } from "./commands/notify.js";
 import { cmdTrustHooks } from "./commands/trust-hooks.js";
 import { cmdLogActivity } from "./commands/log-activity.js";
 import { cmdLogEvent } from "./commands/log-event.js";
+import { cmdAtWork } from "./commands/at-work.js";
 import { cmdMcp } from "./commands/mcp.js";
 import {
   parseCursorStdin,
@@ -164,6 +165,7 @@ function printHelp(): void {
     trust-hooks [--yes] [--force]                       Review + approve this project's events.hooks shell commands (required before they run)
     log-activity "<message>"                            Emit free-form narrative to the activity feed (no-op when activityEngine.enabled is false)
     log-event <type> [--task Nxx] [--data <json>]       Emit a typed lifecycle event (mandatory: start|done; optional: active|idle|edit-start|edit-end|research-start|research-end|review-start|review-end|git-start|git-end)
+    at-work [--on|--off] [--profile <name>] [--json]    Who works on what now: each Claude Code session on this computer, its agent, subagents and task. --on adds one small script to your Claude Code profiles, --off takes it away
     hook <ClaudeHookEventName> [--data <json>]          Sugar for log-event --source hook --hook-name <raw> (N68; accepts Stop|Notification|PreToolUse|PostToolUse|SessionStart|SessionEnd|UserPromptSubmit|SubagentStop|PermissionRequest)
 
     bulk-register                         Register this folder for bulk ops (reads taskflow.config.json)
@@ -300,6 +302,8 @@ async function run(): Promise<void> {
   } else if (command === "log-event") {
     const config = resolveConfig();
     cmdLogEvent(config, opts);
+  } else if (command === "at-work") {
+    cmdAtWork(opts);
   } else if (command === "hook") {
     // N68: `insight-flow hook <RawClaudeHookEvent>` — sugar around
     // `insight-flow log-event <derived> --source hook --hook-name <raw>`.

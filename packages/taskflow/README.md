@@ -167,6 +167,12 @@ Remove `movedTo` to use insight-flow's tracker again. Projects that keep their t
 
 When Tasks or AI Session Lab (0.6 or newer) is on the same Mac, the dashboard and the hub link to the same project in it. The links show only on that Mac, and nothing about it is sent anywhere.
 
+### Who works on what now
+
+The hub can say which agent works on which task, in every project on the computer, and the flow map of a project marks the agents that work at this moment. It is off until you press **Switch it on** on the hub's page, or run `insight-flow at-work --on`. That adds one small script to the settings of your Claude Code profiles (`~/.claude`, and the likes of `~/.claude-work`) and changes nothing in a repository. It keeps the name of a command and the number of a task (`T-42`, `ACM-412`, `N03`, `#31`), and nothing that was said.
+
+The picture lies in `~/.insight-flow/at-work.json` for your other tools on the same computer. The Tasks app shows on a task who works on it. `insight-flow at-work --off` takes the script away again.
+
 ### Notifications: view through the hub
 
 Browser notifications and sounds (a task changed status, Claude finished, a permission is needed) are fired **only by the hub** — the multi-project overview that `insight-flow ui` auto-starts on `http://localhost:6100`. Open your projects **through the hub** (it reverse-proxies each project under a single origin) so one service worker and one notification permission cover every project, and notifications keep working while the tab is backgrounded or the hub is installed as a PWA.
@@ -232,6 +238,8 @@ insight-flow migrate                            # Migrate from a legacy tracker.
 insight-flow migrate-layout [--dry-run] [--fix-strays]  # Move workTasks/ + .events into the consolidated insightFlow/ root (idempotent)
 insight-flow migrate-reviews                    # Split inline reviews/incidents into per-task side files (run once after upgrade)
 insight-flow migrate-hooks [--bin <path>]       # Refresh hook scripts after upgrading the package (idempotent)
+insight-flow at-work [--json]                   # Who works on what now, in every project
+insight-flow at-work --on|--off [--profile <name>]  # Switch it in your Claude Code profiles
 insight-flow trust-hooks [--yes] [--force]      # Review & approve this project's events.hooks; --yes approves, --force re-reviews
 insight-flow prompt-build                       # Preview AGENT_ENFORCEMENT.md block (dry run)
 insight-flow prompt-build --apply               # Write AGENT_ENFORCEMENT.md + patch role files

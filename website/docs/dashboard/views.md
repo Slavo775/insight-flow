@@ -47,7 +47,9 @@ below). If the engine is off, a chip explains how to enable it in
 A project without tasks in insight-flow has no board. The landing page shows the
 flow it works with as a map of its agents, with links to edit or change it, and the
 agent activity below. That is how a new project looks, and also one that keeps its
-tasks elsewhere.
+tasks elsewhere. With [At work now](../built-ins/master-server.md#at-work-now)
+switched on, the map marks the agents that work at this moment, and a line above it
+says on which task.
 
 The **Tasks** app for macOS can move a project's tasks out of insight-flow. The
 tracker that stays behind is empty, and its `master.json` says

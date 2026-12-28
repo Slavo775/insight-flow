@@ -240,4 +240,6 @@ export type { HubProjectEntry, HubRegistry } from "./core/types.js";
 
 // The other apps on this Mac that know the same projects, and a project's place in them.
 export { neighbourApps, placeOf } from "./core/neighbours.js";
+export { atWork, taskIn, whereIs, type AtWork } from "./core/at-work.js";
+export { atWorkProfiles, switchAtWork, type AtWorkProfile } from "./agents/at-work-hooks.js";
 export type { NeighbourApp } from "./core/neighbours.js";

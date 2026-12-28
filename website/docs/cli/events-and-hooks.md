@@ -31,6 +31,18 @@ power the dashboard's live activity feed and timeline.
 | `hook` | Sugar for `log-event`, mapped from Claude hook names (`Stop`, `Notification`, `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `SubagentStop`, `PermissionRequest`). Flag: `--provider cursor`. |
 | `trust-hooks` | Review & approve **this project's** `events.hooks`. Flags: `--yes` records approval, `--force` re-reviews even if already approved. |
 
+## At work
+
+`insight-flow at-work` says who works on what now, in every project on the computer.
+It is off until you switch it on, here or on the
+[hub's overview](../built-ins/master-server.md#at-work-now).
+
+| Command | Purpose |
+|---------|---------|
+| `at-work` | Each open Claude Code session: its agent, its subagents, the task and whether it works, waits for you or stands idle. Flag: `--json`. |
+| `at-work --on` | Add its script to your Claude Code profiles. Flag: `--profile .claude-work` for one of them. |
+| `at-work --off` | Take the script away, and forget who worked. Flag: `--profile`. |
+
 ## Trusting `events.hooks`
 
 [`events.hooks`](../configuration.md#events) are arbitrary shell commands

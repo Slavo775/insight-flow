@@ -31,7 +31,7 @@ function serverPortFile(projectRoot: string): string {
   const key = createHash("sha1").update(resolve(projectRoot)).digest("hex").slice(0, 16);
   return join(serverPortsDir(), key + ".json");
 }
-function pidAlive(pid: number): boolean {
+export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

@@ -1,4 +1,5 @@
 import type { Task, FlowStatus } from "./lib.js";
+import type { AtWorkView } from "./AtWorkList.js";
 import type { NeighbourApp } from "./neighbours.js";
 import { apiFetch } from "./base.js";
 
@@ -54,6 +55,13 @@ export async function fetchNeighbours(): Promise<NeighboursResponse> {
   const res = await apiFetch("/api/neighbours");
   if (!res.ok) throw new Error("Failed to look for other apps (" + res.status + ")");
   return res.json();
+}
+
+/** Who works in this project now. */
+export async function fetchAtWork(): Promise<AtWorkView[]> {
+  const res = await apiFetch("/api/at-work");
+  if (!res.ok) throw new Error("Failed to see who works (" + res.status + ")");
+  return (await res.json()).sessions;
 }
 
 // N93 — composer registry browser ------------------------------------------
@@ -241,7 +249,7 @@ export interface ProjectDto {
   /** N128/N155 — the flow's own status set (drives flow-aware trigger pickers). */
   statuses?: FlowStatus[];
   /** The subagents that the flow's agents call, and which of the agents call them. */
-  team?: { id: string; title: string; calledBy: string[] }[];
+  team?: { id: string; name?: string; title: string; calledBy: string[] }[];
   agentTitles: Record<string, string>;
   installModules: { id: string; title: string; kind: string }[];
 }

@@ -1,5 +1,7 @@
 import type { PublicProjectEntry } from "../types.js";
 import type { NeighbourApp } from "../../core/neighbours.js";
+import type { AtWorkProfile } from "../../agents/at-work-hooks.js";
+import type { AtWorkView } from "../../core/at-work.js";
 
 // N231 — the master overview's HTTP calls. All routes are the existing master
 // server endpoints (no backend changes): GET /api/hub/projects (initial list),
@@ -20,6 +22,24 @@ export async function fetchNeighbours(): Promise<Neighbours> {
   const res = await fetch("/api/hub/neighbours");
   if (!res.ok) throw new Error(`neighbours: ${res.status}`);
   return json<Neighbours>(res);
+}
+
+/** Who works on what now, and which Claude Code profiles tell about it. */
+export interface AtWorkNow {
+  profiles: AtWorkProfile[];
+  sessions: AtWorkView[];
+}
+
+/** With `on` it switches the script in the profiles first. */
+export async function askAtWork(on?: boolean): Promise<AtWorkNow> {
+  const change = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ on }),
+  };
+  const res = await fetch("/api/hub/at-work", on === undefined ? undefined : change);
+  if (!res.ok) throw new Error(`at work: ${res.status}`);
+  return json<AtWorkNow>(res);
 }
 
 export async function fetchProjects(): Promise<PublicProjectEntry[]> {

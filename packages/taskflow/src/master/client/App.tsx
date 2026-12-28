@@ -28,6 +28,7 @@ import {
   toggleMuted,
   type NotifSettings,
 } from "./notif.js";
+import { AtWorkSection } from "./AtWorkSection.js";
 import { SettingsMenu } from "./SettingsMenu.js";
 import { NewProjectModal } from "./NewProjectModal.js";
 import { Main, PANEL_GRADIENT } from "./layout.js";
@@ -477,6 +478,26 @@ export function App() {
   const offline = filtered.filter((p) => !p.online);
   const current = currentlyWorking(projects);
 
+  /** From a session to its project. A server that is off starts first. */
+  const openProject = (projectId: string) => {
+    const p = projects.find((x) => x.projectId === projectId);
+    if (!p) return null;
+    return p.online ? (
+      <Button as="a" $variant="secondary" href={`/project/${encodeURIComponent(p.projectId)}/`}>
+        Open the project
+      </Button>
+    ) : (
+      <Button
+        type="button"
+        $variant="secondary"
+        disabled={starting.has(p.id)}
+        onClick={() => onStart(p)}
+      >
+        {starting.has(p.id) ? "Starting…" : "Open the project"}
+      </Button>
+    );
+  };
+
   const renderRow = (p: PublicProjectEntry) => {
     const place = there?.places[p.id];
     const links = place
@@ -568,23 +589,28 @@ export function App() {
           </UpdateBanner>
         )}
 
-        <HeroCard aria-labelledby="hero-h">
-          <HeroLabel id="hero-h">Currently working on</HeroLabel>
-          {current ? (
-            <HeroBody>
-              <div>
-                <HeroName>{current.label}</HeroName>
-                <HeroTask>{taskText(current)}</HeroTask>
-              </div>
-              <GreenLink href={`/project/${encodeURIComponent(current.projectId)}/`}>
-                {current.state.currentTaskId ? "Jump to task" : "Open project"}{" "}
-                <ArrowUpRightIcon size={14} />
-              </GreenLink>
-            </HeroBody>
-          ) : (
-            <HeroEmpty>No project is currently active.</HeroEmpty>
-          )}
-        </HeroCard>
+        <AtWorkSection
+          open={openProject}
+          otherwise={
+            <HeroCard aria-labelledby="hero-h">
+              <HeroLabel id="hero-h">Currently working on</HeroLabel>
+              {current ? (
+                <HeroBody>
+                  <div>
+                    <HeroName>{current.label}</HeroName>
+                    <HeroTask>{taskText(current)}</HeroTask>
+                  </div>
+                  <GreenLink href={`/project/${encodeURIComponent(current.projectId)}/`}>
+                    {current.state.currentTaskId ? "Jump to task" : "Open project"}{" "}
+                    <ArrowUpRightIcon size={14} />
+                  </GreenLink>
+                </HeroBody>
+              ) : (
+                <HeroEmpty>No project is currently active.</HeroEmpty>
+              )}
+            </HeroCard>
+          }
+        />
 
         <Section
           title="Online servers"
