@@ -32,6 +32,10 @@ interface DashboardStore {
   currentShard: string | null;
   tasks: Task[];
   label: string;
+  // Whether the first look at the tasks is done. Until then nobody knows if there are any.
+  looked: boolean;
+  // Where the project's tasks were moved, such as "tasks" for the Tasks app. Null: they are here.
+  movedTo: string | null;
   // N228 — non-null when the initial/board data fetch failed or timed out; the
   // UI shows this + a Retry instead of a permanent "Loading…" spinner.
   loadError: string | null;
@@ -89,6 +93,8 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   currentShard: null,
   tasks: [],
   label: "Loading...",
+  looked: false,
+  movedTo: null,
   loadError: null,
   selectedTaskId: null,
 
@@ -139,7 +145,14 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         shardTasks.length +
         " tasks";
       if (current) label += " · current " + current;
-      set({ currentShard: name, tasks: shardTasks, label, loadError: null });
+      set({
+        currentShard: name,
+        tasks: shardTasks,
+        label,
+        movedTo: master?.meta?.movedTo ?? null,
+        looked: true,
+        loadError: null,
+      });
       clearRetry();
     } catch (e) {
       // N228 — a timed-out/failed shard load surfaces as an error + auto-retry
@@ -153,9 +166,23 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
   sync: async () => {
     try {
       const index = await fetchShardIndex();
+      const shown = get().currentShard;
+      const name = shown && index.includes(shown) ? shown : index[0];
       set({ shards: index, loadError: null });
-      const name = get().currentShard || index[0];
-      if (name) await get().loadShard(name);
+      if (name) {
+        await get().loadShard(name);
+        return;
+      }
+      // No tasks here, not even an empty file for them: they were moved to another app, maybe
+      // while this page was open.
+      const master = await fetchMaster().catch((): MasterResponse => ({}));
+      set({
+        currentShard: null,
+        tasks: [],
+        movedTo: master.meta?.movedTo ?? null,
+        looked: true,
+      });
+      clearRetry();
     } catch (e) {
       set({ loadError: loadErrorText(e, "Couldn't load the dashboard") });
       scheduleRetry(() => void get().sync());

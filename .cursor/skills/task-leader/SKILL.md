@@ -16,7 +16,7 @@ What the owner wrote with the command is the request: a task's id or link, a pro
 One place holds the task. Use the first of these that is there:
 
 1. **Tasks**: the tools `search_tasks`, `get_task`, `create_task`, `update_task`, `comment_task` and `list_tasks`, or the command `tasks` when the tools are not connected. Its ids look like `T-42`.
-2. **insight-flow's tracker**: `insight-flow create`, `show`, `list` and `status`. Its ids look like `N42`.
+2. **insight-flow's tracker**: `insight-flow create`, `show`, `list` and `status`. Its ids look like `N42`. When `insightFlow/workTasks/master.json` says `movedTo`, the tasks of this project were moved to another app and the tracker takes no new ones: with `tasks`, that app is Tasks.
 
 When the project's instructions name another board, use that one the way they say. A ticket in another tool stays there: put its key or address into the task's links or tags, and write into that tool only when the owner asks for it.
 

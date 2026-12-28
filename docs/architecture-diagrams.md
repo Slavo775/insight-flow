@@ -150,7 +150,11 @@ Master server  (the `insight-flow master` subcommand, default port 6100)
       POST /api/register        → accepts {label, url}, returns {id}
       POST /api/projects/:id/update → accepts state snapshot, stores in-memory
       GET  /overview            → serves the master overview HTML (multi-project dashboard)
-  - The overview page lists all registered projects with their last-pushed state (currentTaskId, currentTaskTitle, currentTaskStatus, taskCounts).
+      POST /api/hub/projects/:id/start → spawns the project server, answers when it has registered
+      POST /api/hub/projects/:id/stop  → POST /hub/stop?token=… on the project server, answers when it is gone
+      GET  /api/hub/neighbours  → the other apps on this Mac (Tasks, AI Session Lab) and where each project is, for loopback only
+  - The overview page lists all registered projects with their last-pushed state (currentTaskId, currentTaskTitle, currentTaskStatus, taskCounts, flow).
+  - Each project links to itself in the other apps: tasks-app://project/<place>, ai-session-lab://project/<place>.
 
 Project server  (one per project, default port 6006, configurable)
   - Runs `insight-flow ui` which calls startServer() in packages/taskflow/src/dashboard/server/index.ts.
@@ -171,6 +175,8 @@ Project server HTTP routes:
   GET  /api/work-tasks            → lists shard JSON files in insightFlow/workTasks/
   GET  /api/work-tasks/:file      → returns hydrated shard JSON (reviews.json + incidents.json merged in on-the-fly)
   GET  /api/activity              → returns recent activity events (last N from ActivityEngine ring buffer)
+  GET  /api/neighbours            → the other apps on this Mac, and this project's place in them
+  POST /hub/stop?token=…          → ends the server. Only the hub has the token
   GET  /api/task-doc              → read-only markdown for a task's TASK/CHECKLIST/REVIEW/ANALYSIS (whitelisted + traversal-guarded)
   GET  /sse  (Server-Sent Events) → pushes snapshot / activity / file-change / status frames to the SPA
 
@@ -180,7 +186,10 @@ UI composition:
   - This means the master UI is injected into the project server's browser session without any JavaScript cross-origin calls — the iframe loads the master's own HTML directly.
 
 State snapshot shape pushed to master:
-  { currentTaskId, currentTaskTitle, currentTaskStatus, taskCounts: {[status]: count}, recentActivity: ActivityEvent[] }
+  { currentTaskId, currentTaskTitle, currentTaskStatus, taskCounts: {[status]: count}, flow: title of the project's flow, recentActivity: ActivityEvent[] }
+
+Tasks in another app:
+  master.json can say meta.movedTo ("tasks" for the Tasks app). Then the tracker is empty and `insight-flow create` refuses. The dashboard shows the project's flow in place of the board.
 
 Shard hydration (hydrateShardJson):
   When a project server serves GET /api/work-tasks/:file, it reads the shard JSON, then for each task in tasks[]:

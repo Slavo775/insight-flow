@@ -10,7 +10,16 @@ import {
   type ProjectCardPill,
 } from "../../dashboard/client/components/index.js";
 import type { PublicProjectEntry } from "../types.js";
-import { fetchProjects, refreshProjects, startProject, fetchVersion } from "./api.js";
+import {
+  fetchNeighbours,
+  fetchProjects,
+  fetchVersion,
+  refreshProjects,
+  startProject,
+  stopProject,
+  type Neighbours,
+} from "./api.js";
+import { appsHere, linkTo, NEIGHBOUR_WORDS } from "../../dashboard/client/neighbours.js";
 import { currentlyWorking, effectiveClaudeStatus, taskText } from "./status.js";
 import {
   isMuted,
@@ -203,6 +212,36 @@ const greenCta = `
   color: ${CTA_TEXT};
 `;
 
+// The same project in another app, and the end of its server: there when needed, and quiet.
+const quiet = `
+  ${actionBase}
+  background: transparent;
+  border: 1px solid transparent;
+`;
+
+const AppLink = styled.a`
+  ${quiet}
+  color: ${(p) => p.theme.color.textMuted};
+  &:hover {
+    color: ${(p) => p.theme.color.text};
+    border-color: ${(p) => p.theme.color.border};
+  }
+`;
+
+const StopBtn = styled.button`
+  ${quiet}
+  cursor: pointer;
+  color: ${(p) => p.theme.color.textMuted};
+  &:hover {
+    color: ${(p) => p.theme.color.red};
+    border-color: ${(p) => p.theme.color.red};
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+`;
+
 const StartBtn = styled.button`
   ${greenCta}
   &:hover {
@@ -282,6 +321,9 @@ export function App() {
   const [, setTick] = useState(0);
   const [newOpen, setNewOpen] = useState(false);
   const [starting, setStarting] = useState<Set<string>>(() => new Set());
+  const [stopping, setStopping] = useState<Set<string>>(() => new Set());
+  // The other apps on this Mac, and where each project is in them. Null until they answer.
+  const [there, setThere] = useState<Neighbours | null>(null);
   const [settings, setSettings] = useState<NotifSettings>(() => loadNotifSettings());
   // N251 — the latest version to advertise, or null when up-to-date / dismissed.
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -313,6 +355,10 @@ export function App() {
     refreshProjects()
       .then((list) => alive && setProjects(list))
       .catch(() => {});
+
+    fetchNeighbours()
+      .then((n) => alive && setThere(n))
+      .catch(() => {}); // the page is whole without them
 
     // N251 — advertise a newer published version once (respects the dismissed
     // version in localStorage so it doesn't nag on every reload).
@@ -392,6 +438,23 @@ export function App() {
       );
   };
 
+  const onStop = (p: PublicProjectEntry): void => {
+    const done = (): void =>
+      setStopping((s) => {
+        const n = new Set(s);
+        n.delete(p.id);
+        return n;
+      });
+    setStopping((s) => new Set(s).add(p.id));
+    stopProject(p.id)
+      .then((d) => {
+        if (d.error) window.alert(`${p.label}: ${d.error}`);
+        return refreshProjects().then(setProjects);
+      })
+      .catch(() => {})
+      .finally(done);
+  };
+
   const onToggleMute = (id: string): void => {
     setSettings((prev) => {
       const next = toggleMuted(prev, id);
@@ -415,10 +478,28 @@ export function App() {
   const current = currentlyWorking(projects);
 
   const renderRow = (p: PublicProjectEntry) => {
+    const place = there?.places[p.id];
+    const links = place
+      ? appsHere(there.apps).map((app) => (
+          <AppLink key={app.id} href={linkTo(app, place)} title={NEIGHBOUR_WORDS[app.id].full}>
+            {NEIGHBOUR_WORDS[app.id].short}
+          </AppLink>
+        ))
+      : null;
     const action = p.online ? (
-      <OpenLink href={`/project/${encodeURIComponent(p.projectId)}/`}>
-        Open <ArrowUpRightIcon size={14} />
-      </OpenLink>
+      <>
+        <StopBtn
+          type="button"
+          disabled={stopping.has(p.id)}
+          aria-label={`Stop server for ${p.label}`}
+          onClick={() => onStop(p)}
+        >
+          {stopping.has(p.id) ? "Stopping…" : "Stop"}
+        </StopBtn>
+        <OpenLink href={`/project/${encodeURIComponent(p.projectId)}/`}>
+          Open <ArrowUpRightIcon size={14} />
+        </OpenLink>
+      </>
     ) : (
       <StartBtn
         type="button"
@@ -438,6 +519,7 @@ export function App() {
         taskText={taskText(p)}
         muted={isMuted(settings, p.id)}
         onToggleMute={() => onToggleMute(p.id)}
+        links={links}
         action={action}
       />
     );
@@ -495,7 +577,8 @@ export function App() {
                 <HeroTask>{taskText(current)}</HeroTask>
               </div>
               <GreenLink href={`/project/${encodeURIComponent(current.projectId)}/`}>
-                Jump to task <ArrowUpRightIcon size={14} />
+                {current.state.currentTaskId ? "Jump to task" : "Open project"}{" "}
+                <ArrowUpRightIcon size={14} />
               </GreenLink>
             </HeroBody>
           ) : (
