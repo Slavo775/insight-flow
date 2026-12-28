@@ -2,6 +2,32 @@
 
 All notable changes to `insight-flow` are documented here.
 
+## [2.13.0](https://github.com/Slavo775/insight-flow/compare/v2.12.0...v2.13.0) (2026-12-28)
+
+
+### Features
+
+* **agents:** a project teaches its agents, by hand or from AI Session Lab ([#192](https://github.com/Slavo775/insight-flow/issues/192)) ([a6ac082](https://github.com/Slavo775/insight-flow/commit/a6ac0827df834c398dbea75fb7bc3c29cbb53b2a))
+* **dashboard:** a project's tasks can live in the Tasks app ([#189](https://github.com/Slavo775/insight-flow/issues/189)) ([0b4c713](https://github.com/Slavo775/insight-flow/commit/0b4c713eaa0ffff7695315df93f6c2aafc3b783b))
+* **flows:** flow chains, whole flows linked into a flow of flows (N267) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **flows:** the Delivery team, a Leader that runs a team, is the flow of new projects ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **hub:** see which agent works on which task now ([#191](https://github.com/Slavo775/insight-flow/issues/191)) ([c701a28](https://github.com/Slavo775/insight-flow/commit/c701a280ac9bd052d4798b923ca956a5125c3d4b))
+
+
+### Bug Fixes
+
+* **authoring:** drop handover mode from the flow finish edge (N266) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **compose:** prompt-build --compose takes the project's own agents and modules ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **config:** gate untrusted config and task data from running code, confine paths (N274) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **dashboard-server:** byte-safe body reads and consistent errors (N284) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **flows:** a project that goes step by step gets the role files ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **flows:** insight-flow status refuses a status that the task's flow does not have ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **hub:** crash safety, a versioned service worker cache, a non-zero exit on a busy port (N282) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **install:** human-gate and secret-safe the composer install path, enforce the locked baseline (N273) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **roles:** consumer commands carry the real role prompts, legacy stubs are upgraded (N275) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **secrets:** always gitignore the secrets file when values are saved (N287) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+* **servers:** lock down the trust boundary of the dashboard and the hub (N272) ([1e840b4](https://github.com/Slavo775/insight-flow/commit/1e840b4ffb6349e56824d4f3580b56971b34a20c))
+
 ## [2.12.0](https://github.com/Slavo775/insight-flow/compare/v2.11.1...v2.12.0) (2026-07-28)
 
 
