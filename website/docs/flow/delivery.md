@@ -80,6 +80,17 @@ store for all projects, and the Leader searches the earlier tasks for the same p
 before anybody starts. A project's `CLAUDE.md` can name another board. The project's own
 rules win over the rules of the flow everywhere.
 
+## Connected apps
+
+Every role reads one more thing in the rules: how this flow sits in a connected set of
+tools, each optional. The board holds the work and is searched before anyone builds; who
+works on what is reported to it on its own. Time and an outside issue tracker are reached
+only through the board, on the owner's confirmation — no role logs time or writes to a
+tracker directly. Session analysis can feed back into how the agents are set up, and a
+memory tool keeps context per ticket. A tool that is not set up is simply skipped. The
+specific apps and trackers a project uses are named in that project's own `CLAUDE.md`,
+never here.
+
 ## Which projects use it
 
 - **New projects** get it from `insight-flow init` and from the hub's **New project**.
